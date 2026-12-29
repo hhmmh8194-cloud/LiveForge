@@ -56,6 +56,7 @@ function freshState() {
     mock: false, viewerCount: 0, totalLikes: 0,
     likers: {}, gifters: {}, sharers: {}, // key -> {name, avatar, value}
     latest: { like: null, follow: null, gift: null, share: null, comment: null, subscribe: null },
+    recent: { like: [], follow: [], gift: [], share: [], comment: [], subscribe: [] },
     goals: { likes: 0, follows: 0, gifts: 0, coins: 0, heartme: 0, shares: 0 },
     comments: [], startedAt: Date.now(),
   };
@@ -71,7 +72,7 @@ function publicState() {
     roomId: state.roomId, error: state.error, mock: state.mock,
     viewerCount: state.viewerCount, totalLikes: state.totalLikes,
     topLikers: top(state.likers), topGifters: top(state.gifters), topSharers: top(state.sharers),
-    latest: state.latest, goals: state.goals, comments: state.comments.slice(-30),
+    latest: state.latest, recent: state.recent, goals: state.goals, comments: state.comments.slice(-30),
     startedAt: state.startedAt,
   };
 }
@@ -91,6 +92,13 @@ function pushState() { // throttle state pushes to 4/s
 wss.on('connection', (ws) => ws.send(JSON.stringify({ type: 'state', state: publicState() })));
 
 /* ---------------- event normalization ---------------- */
+function pushRecent(kind, entry) {
+  const q = state.recent[kind]; if (!q) return;
+  const key = (entry.id || entry.name || '').toLowerCase();
+  const i = q.findIndex(x => (x.id || x.name || '').toLowerCase() === key);
+  if (i >= 0) q.splice(i, 1);
+  q.unshift(entry); if (q.length > 20) q.length = 20;
+}
 function bump(map, user, amount) {
   const key = (user.id || user.name || '؟').toLowerCase();
   if (!map[key]) map[key] = { name: user.name, avatar: user.avatar || '', value: 0 };
@@ -105,7 +113,7 @@ function handleEvent(ev) {
       const n = Math.max(1, ev.count || 1);
       state.totalLikes += n; state.goals.likes += n;
       bump(state.likers, ev.user, n);
-      state.latest.like = { ...ev.user, count: n, at: now };
+      state.latest.like = { ...ev.user, count: n, at: now }; pushRecent('like', state.latest.like);
       break;
     }
     case 'gift': {
@@ -113,26 +121,26 @@ function handleEvent(ev) {
       state.goals.gifts += ev.count || 1; state.goals.coins += coins;
       bump(state.gifters, ev.user, coins || ev.count || 1);
       if (/heart\s*me|أحبني/i.test(ev.giftName || '')) state.goals.heartme += ev.count || 1;
-      state.latest.gift = { ...ev.user, giftName: ev.giftName, coins: ev.coins, count: ev.count || 1, at: now };
+      state.latest.gift = { ...ev.user, giftName: ev.giftName, coins: ev.coins, count: ev.count || 1, at: now }; pushRecent('gift', state.latest.gift);
       break;
     }
     case 'follow':
       state.goals.follows += 1;
-      state.latest.follow = { ...ev.user, at: now };
+      state.latest.follow = { ...ev.user, at: now }; pushRecent('follow', state.latest.follow);
       break;
     case 'share':
       state.goals.shares += 1;
       bump(state.sharers, ev.user, 1);
-      state.latest.share = { ...ev.user, at: now };
+      state.latest.share = { ...ev.user, at: now }; pushRecent('share', state.latest.share);
       break;
     case 'comment':
       state.comments.push({ ...ev.user, text: String(ev.text || '').slice(0, 200), at: now });
       if (state.comments.length > 60) state.comments.splice(0, state.comments.length - 60);
-      state.latest.comment = { ...ev.user, text: ev.text, at: now };
+      state.latest.comment = { ...ev.user, text: ev.text, at: now }; pushRecent('comment', state.latest.comment);
       break;
     case 'subscribe':
       state.goals.heartme += 1;
-      state.latest.subscribe = { ...ev.user, at: now };
+      state.latest.subscribe = { ...ev.user, at: now }; pushRecent('subscribe', state.latest.subscribe);
       break;
     case 'viewers':
       state.viewerCount = ev.count || 0;
