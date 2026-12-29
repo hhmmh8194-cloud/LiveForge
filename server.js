@@ -330,7 +330,7 @@ app.post('/api/auth/request-code', async (req, res) => {
   const code = String(Math.floor(100000 + Math.random() * 900000));
   codes[email] = { code, exp: Date.now() + 10 * 60 * 1000, name };
   const sent = await sendCodeEmail(email, code).catch(() => false);
-  res.json({ ok: true, sent, exists: !!users[email], mailErr: global.__mailErr || '' });
+  res.json({ ok: true, sent, exists: !!users[email] });
 });
 app.post('/api/auth/verify', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
