@@ -89,26 +89,32 @@ function plateHTML(u, rank, d, opts) {
   opts = opts || {};
   const aspect = d.aspect || 4;
   const isFill = d.kind === 'fill';
+  const mirror = opts.mirror !== false; /* side=right (site default) mirrors plate, circle right; side=left keeps artwork, circle left */
   const circle = isFill ? {x:13.6,y:50,d:70} : (d.circle || {x:13,y:51,d:74});
-  const circleX = 100 - circle.x; /* mirror: circle on right (RTL start) */
+  const circleX = mirror ? 100 - circle.x : circle.x;
   const radiusW = (circle.d / aspect) / 2;
   const inset = (d.inset ?? 6) + 1.5;
   const name = u?.name || '—';
   const fillPct = opts.fillPct ?? 0;
   const fill = isFill ? `<span style="position:absolute;left:20%;top:20%;width:66%;height:60%;border-radius:999px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(15,23,42,.45));box-shadow:inset 0 2px 8px rgba(0,0,0,.45)">
-      <span style="position:relative;display:block;height:100%;width:${fillPct}%;border-radius:999px;background:linear-gradient(180deg,${d.c1} 0%,${d.accent} 42%,${d.c2} 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -6px 12px rgba(0,0,0,.35),0 0 18px ${d.accent}99;transition:width .95s cubic-bezier(.22,.9,.28,1)">
+      <span data-fill style="position:relative;display:block;height:100%;width:${fillPct}%;border-radius:999px;background:linear-gradient(180deg,${d.c1} 0%,${d.accent} 42%,${d.c2} 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -6px 12px rgba(0,0,0,.35),0 0 18px ${d.accent}99;transition:width .95s cubic-bezier(.22,.9,.28,1)">
       <span style="position:absolute;left:0;right:0;top:0;height:46%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent)"></span></span></span>` : '';
   const sparkles = isFill ? '' : [[30,26],[52,68],[68,30],[84,62]].map(([x,y],i)=>
-    `<svg class="sparkle" width="13" height="13" viewBox="0 0 24 24" style="left:${100-x}%;top:${y}%;animation-delay:${i*0.55}s;filter:drop-shadow(0 0 6px ${d.accent})"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z" fill="#fff"/></svg>`).join('');
+    `<svg class="sparkle" width="13" height="13" viewBox="0 0 24 24" style="left:${mirror?100-x:x}%;top:${y}%;animation-delay:${i*0.55}s;filter:drop-shadow(0 0 6px ${d.accent})"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z" fill="#fff"/></svg>`).join('');
   const avatarW = isFill ? 19.2 : circle.d / aspect;
-  const rankLeft = isFill ? circleX - 6.2 : circleX - radiusW * 0.74;
+  const rankLeft = isFill ? circleX + (mirror ? 6.2 : -6.2) : circleX + (mirror ? -1 : 1) * radiusW * 0.74;
   const rankTop = isFill ? 16 : circle.y + circle.d * 0.4;
+  const crown = (rank === 1 && opts.showCrown && !d.artCrown)
+    ? `<span style="position:absolute;z-index:20;left:${circleX}%;top:${isFill?1:Math.max(0,circle.y-circle.d/2)}%;transform:translate(-50%,-58%);color:#fcd34d;filter:drop-shadow(0 0 10px rgba(232,182,76,.95))"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17 5 8l4.5 4L12 5l2.5 7L19 8l2 9H3Zm0 2.5h18V21H3Z"/></svg></span>` : '';
   return `<div class="plate" dir="ltr" style="aspect-ratio:${aspect}">
-    <div class="art">${fill}<img src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 6px 16px rgba(0,0,0,.55)) drop-shadow(0 0 14px ${d.accent}55)"></div>
+    <div class="art" style="transform:${mirror?'scaleX(-1)':'none'}">${fill}<img src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 6px 16px rgba(0,0,0,.55)) drop-shadow(0 0 14px ${d.accent}55)"></div>
+    ${crown}
     ${sparkles}
     <span class="avatar" style="left:${circleX}%;top:${circle.y}%;width:${avatarW}%;font-size:${(avatarW*0.44).toFixed(2)}cqw;background:${avatarBg(u,null)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 8px 18px rgba(255,255,255,.28),inset 0 -12px 22px rgba(0,0,0,.5),0 0 16px ${d.accent}88;text-shadow:0 2px 10px rgba(0,0,0,.6)">${avatarInner(u)}</span>
     <span class="rank num" style="left:${rankLeft}%;top:${rankTop}%;width:clamp(15px,5.4cqw,26px);height:clamp(15px,5.4cqw,26px);font-size:clamp(9px,3cqw,13px);background:${rankBg(rank)};color:${rankFg(rank)};box-shadow:${rank===1?'0 0 18px rgba(232,182,76,.85)':'0 4px 12px rgba(0,0,0,.5)'}">${rank}</span>
-    <div class="txt" dir="rtl" style="left:${isFill?15:inset}%;right:${isFill?27:(100-circleX+radiusW+2.5)}%">
+    <div class="txt" dir="rtl" style="${mirror
+      ? `left:${isFill?15:inset}%;right:${isFill?27:(100-circleX+radiusW+2.5)}%`
+      : `left:${isFill?27:(circleX+radiusW+2.5)}%;right:${isFill?15:inset}%`}">
       <span class="name" style="font-size:clamp(10px,4cqw,20px)">${esc(name)}</span>
       ${opts.showValue === false ? '' : `<span class="valpill" style="font-size:clamp(9px,3.3cqw,16px)">${valueIcon(opts.valueKind||'coin',15)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`}
     </div>
@@ -122,7 +128,7 @@ function wingHTML(u, d, badge, desc, w) {
     <span class="avatar" style="right:22.1%;left:auto;top:55%;width:11.8%;transform:translateY(-50%);font-size:5cqw;background:radial-gradient(circle at 32% 26%,#7c3aed,#312e81 62%,#12081f 115%);box-shadow:0 0 0 .32cqw #f5c451,0 0 0 .55cqw rgba(120,72,0,.85),inset 0 -16px 28px rgba(0,0,0,.5),0 0 14px ${d.glow}88;text-shadow:0 2px 12px rgba(0,0,0,.55)">${avatarInner(u)}</span>
     <div style="position:absolute;left:15%;right:36%;top:26%;bottom:16%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.7cqw">
       ${badge||''}
-      <p style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15;font-size:5.6cqw;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">${esc(u?.name||'—')}</p>
+      <p style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15;font-size:5.6cqw;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">${esc(u?.name||'')}</p>
       ${desc?`<p style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:2.5cqw;font-weight:700;color:rgba(255,255,255,.82);text-shadow:0 1px 10px #000">${esc(desc)}</p>`:''}
     </div>
   </div>`;
@@ -155,7 +161,15 @@ const boardDesign = designOf(q.get('design')) ||
 if (mainColor) boardDesign.accent = mainColor;
 const boardShape = q.get('shape') === 'list' ? 'list' : 'podium';
 const places = Math.min(10, Math.max(1, +q.get('places') || 7));
-const boardSize = Math.max(280, Math.min(1400, +q.get('size') || Math.min(innerWidth, 720)));
+/* اتجاه العرض من الموقع: side=right الصورة يمين (الافتراضي)، side=left يسار */
+const avatarRight = q.get('side') !== 'left';
+const showValues = q.get('values') !== '0';
+const showCrowns = q.get('crowns') !== '0';
+const boardFont = /^[A-Za-z ]{2,30}$/.test(q.get('font')||'') ? q.get('font') : null;
+const bsizePct = Math.max(40, Math.min(200, +q.get('bsize') || 100));
+const boardBase = (boardDesign.kind==='banner'||boardDesign.kind==='fill')
+  ? (boardShape==='list' ? 540 : 720) : (boardShape==='list' ? 460 : 720);
+const boardSize = Math.max(280, Math.min(1400, +q.get('size') || Math.min(innerWidth, Math.round(boardBase * bsizePct / 100))));
 
 function boardRows() {
   if (!S) return [];
@@ -175,6 +189,7 @@ function mergeLikesGifts() {
   return Object.values(map).sort((a,b)=>b.value-a.value);
 }
 function valueLine(u, big) {
+  if (!showValues) return '';
   return `<span style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;color:#ffd97a;font-size:${big?18:16}px;text-shadow:0 2px 10px rgba(0,0,0,.8)">${valueIcon(valueKind, big?24:21)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`;
 }
 function namePlate(u, rank, d) {
@@ -183,7 +198,7 @@ function namePlate(u, rank, d) {
   return `<div class="nameplate" style="max-width:${big?196:172}px">
     <div style="position:absolute;inset:0;clip-path:${clip};background:linear-gradient(160deg,${d.accent},${d.c2} 45%,${d.accent} 90%);filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))"></div>
     <div style="position:relative;margin:2px;padding:10px 8px 14px;clip-path:${clip};background:linear-gradient(170deg,${d.c2}59,rgba(8,6,18,.94) 46%,rgba(8,6,18,.97))">
-      <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${big?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u?.name||'—')}</p>
+      <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${big?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u?.name||'')}</p>
       <div style="margin-top:2px">${valueLine(u,big)}</div>
     </div></div>`;
 }
@@ -195,15 +210,15 @@ function boardsHTML() {
   const isPlate = d.kind === 'banner' || d.kind === 'fill';
   const max = Math.max(1, ...rows.map(r=>r.value||0));
   const fillPct = u => u && u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0;
-  const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind,fillPct:fillPct(u),showValue});
-  const wrap = inner => `<div style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative">${inner}</div>`;
+  const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind,fillPct:fillPct(u),showValue:showValue&&showValues,mirror:avatarRight,showCrown:showCrowns});
+  const wrap = inner => `<div style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative${boardFont?`;font-family:'${boardFont}','Segoe UI',Tahoma,sans-serif`:''}">${inner}</div>`;
   if (!rows.length) return wrap(''); /* transparent until first interaction */
   const total = rows.length;
   if (boardShape === 'list') {
     if (isPlate) return wrap(rows.map((u,i)=>
       `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}margin-bottom:8px">${plate(u,i+1,true)}</div>`).join(''));
     return wrap(rows.map((u,i)=>{ const rank=i+1;
-      return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;margin-inline-start:${Math.min(i,6)*9}px;background:linear-gradient(90deg,${d.c2}${rank===1?'4d':'2b'},rgba(8,6,18,.68) 68%);border:1px solid ${d.accent}${rank===1?'66':'33'}">
+      return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;margin-inline-start:${Math.min(i,6)*9}px;flex-direction:${avatarRight?'row':'row-reverse'};background:linear-gradient(90deg,${d.c2}${rank===1?'4d':'2b'},rgba(8,6,18,.68) 68%);border:1px solid ${d.accent}${rank===1?'66':'33'}">
         ${rankBadgeHTML(rank,rank===1)}
         <span style="width:${rank===1?62:50}px;flex-shrink:0">${frameHTML(u,d,rank===1?62:50)}</span>
         <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${rank===1?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
@@ -233,7 +248,7 @@ function boardsHTML() {
           <div style="margin-top:6px;width:100%;display:flex;justify-content:center">${namePlate(top[i],rank,d)}</div>
         </div>`; }).join('') + `</div>` +
       (rest.length ? `<div style="margin:16px auto 0;max-width:448px">` + rest.map((u,i)=>{ const rank=i+4;
-        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i+3,0,1,3,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;background:linear-gradient(90deg,${d.c2}30,rgba(8,6,18,.72) 65%);border:1px solid ${d.accent}3d">
+        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i+3,0,1,3,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;flex-direction:${avatarRight?'row':'row-reverse'};background:linear-gradient(90deg,${d.c2}30,rgba(8,6,18,.72) 65%);border:1px solid ${d.accent}3d">
           ${rankBadgeHTML(rank)}<span style="width:44px;flex-shrink:0">${frameHTML(u,d,44)}</span>
           <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
           ${valueLine(u)}</div>`; }).join('') + `</div>` : '');
@@ -253,12 +268,31 @@ const LATEST_TYPES = {
 };
 const latestTypeParam = LATEST_TYPES[q.get('type')] ? q.get('type') : null;
 const cycleOn = q.get('cycle') !== '0';
-const latestInterval = [5,10,15,30].includes(+q.get('interval')) ? +q.get('interval')
-  : (latestTypeParam === 'like' ? 5 : 10);
-let latestVisibleSec = [3,4,5,10].includes(+q.get('visible')) ? +q.get('visible')
-  : (latestTypeParam === 'like' ? 3 : 4);
-if (latestVisibleSec >= latestInterval) latestVisibleSec = Math.max(2, latestInterval - 2);
-const latestSize = Math.max(280, Math.min(1200, +q.get('size') || Math.min(innerWidth - 24, 640)));
+const clampInt = (v, dflt, lo, hi) => Number.isFinite(+v) && +v > 0 ? Math.max(lo, Math.min(hi, Math.round(+v))) : dflt;
+const latestInterval = clampInt(q.get('interval'), latestTypeParam === 'like' ? 5 : 10, 3, 60);
+let latestVisibleSec = clampInt(q.get('visible'), latestTypeParam === 'like' ? 3 : 4, 1, 59);
+/* نفس قاعدة الموقع: مدة الظهور أصغر من الفترة دائماً */
+if (latestVisibleSec >= latestInterval) {
+  latestVisibleSec = [10,5,4,3].find(v => v < latestInterval) ?? Math.max(1, latestInterval - 2);
+}
+const csizePct = clampInt(q.get('csize'), 100, 40, 200);
+const latestSize = Math.max(240, Math.min(1400, (+q.get('size') || Math.min(innerWidth - 24, 640)) * csizePct / 100));
+const hexParam = (name, dflt) => /^#[0-9a-fA-F]{6}$/.test(q.get(name)||'') ? q.get(name) : dflt;
+const latestCfg = {
+  showBadge: q.get('badge') !== '0', showDesc: q.get('desc') !== '0',
+  showName: q.get('showname') !== '0',
+  nameColor: hexParam('namecolor', '#ffffff'), descColor: hexParam('desccolor', '#c7c7e8'),
+  badgeColor: hexParam('badgecolor', null),
+  font: /^[A-Za-z ]{2,30}$/.test(q.get('font')||'') ? q.get('font') : 'Cairo',
+  nameSize: clampInt(q.get('namesize'), 34, 12, 80),
+  descSize: clampInt(q.get('descsize'), 15, 9, 40),
+  maxName: clampInt(q.get('maxname'), 18, 4, 60),
+  alignCenter: q.get('align') === 'center', bold: q.get('bold') !== '0',
+  shape: q.get('cardshape') || 'بلا خلفية',
+  radius: clampInt(q.get('radius'), 24, 0, 80),
+  bgOpacity: clampInt(q.get('bgopacity'), 55, 0, 100),
+  glow: clampInt(q.get('glow'), 40, 0, 100),
+};
 
 function recentQueue(key) {
   const list = (S?.recent?.[key] || []).filter(p=>p?.name);
@@ -266,61 +300,124 @@ function recentQueue(key) {
   const latest = S?.latest?.[key];
   return latest?.name ? [latest] : [];
 }
-let latestPhase = 'hidden', latestKey = null, latestPersonKey = null, latestTimers = [];
-const personKey = p => String(p?.username || p?.name || '').toLowerCase();
-function latestCardHTML() {
-  const key = latestKey; if (!key) return '';
+const personKey = p => String(p?.id || p?.username || p?.name || '').toLowerCase();
+/* لقطة ثابتة للشخص المعروض: تحديثات الحالة أثناء الظهور لا تبدّله
+   ولا تعيد تشغيل حركة الدخول/الخروج. المؤقّتات سلسلة واحدة فقط. */
+let latestPhase = 'hidden', latestKey = null, latestPerson = null;
+let latestTimer = null, latestNextAt = 0;
+function latestCardHTML(animate) {
+  const key = latestKey, person = latestPerson;
+  if (!key || !person) return '';
   const t = LATEST_TYPES[key];
-  const queue = recentQueue(key);
-  const person = queue.find(p=>personKey(p)===latestPersonKey) || queue[0];
-  if (!person) return '';
   const d = designOf(q.get('design')) || DESIGNS[t.design];
   const desc = key === 'gift' && person.giftName ? `${person.giftName} ×${person.count||1}`
     : key === 'comment' && person.text ? person.text : t.desc;
-  const badge = `<span class="evbadge" style="background:${t.color};box-shadow:0 0 24px ${t.color}">${t.label}</span>`;
+  const badgeColor = latestCfg.badgeColor || t.color;
+  const badge = latestCfg.showBadge
+    ? `<span class="evbadge" style="background:${badgeColor};box-shadow:0 0 24px ${badgeColor}">${t.label}</span>` : '';
+  const shownName = person.name.length > latestCfg.maxName
+    ? person.name.slice(0, latestCfg.maxName) + '…' : person.name;
   let card;
   if (d.kind === 'wing') {
-    card = wingHTML(person, d, badge, desc, latestSize);
+    card = wingHTML({ ...person, name: latestCfg.showName ? shownName : '' }, d,
+      badge, latestCfg.showDesc ? desc : '', latestSize);
+  } else if (d.kind === 'banner' || d.kind === 'fill') {
+    card = `<div style="width:${latestSize}px;max-width:96vw">${plateHTML(person, 1, d, { valueKind:'heart', showValue:false, mirror:true })}</div>`;
   } else {
-    const w = Math.min(latestSize * 0.42, innerHeight * 0.55, 300);
-    card = `<div style="display:flex;align-items:center;gap:16px;padding:12px 16px">
+    const w = Math.min(latestSize * 0.42, innerHeight * 0.55, 300) * (csizePct/100);
+    const shapeBg = latestCfg.shape === 'زجاجي' ? `background:rgba(255,255,255,${latestCfg.bgOpacity/220});backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);border-radius:${latestCfg.radius}px`
+      : latestCfg.shape === 'داكن صلب' ? `background:rgba(10,10,24,${latestCfg.bgOpacity/100});border-radius:${latestCfg.radius}px`
+      : latestCfg.shape === 'متدرج' ? `background:linear-gradient(90deg,${t.color}55,rgba(124,58,237,${latestCfg.bgOpacity/100}));border-radius:${latestCfg.radius}px`
+      : latestCfg.shape === 'حبة' ? `background:rgba(16,16,36,${latestCfg.bgOpacity/100});border-radius:9999px;border:1px solid ${t.color}66`
+      : latestCfg.shape === 'مستدير كبير' ? `background:rgba(16,16,36,${latestCfg.bgOpacity/100});border-radius:44px`
+      : latestCfg.shape === 'إطار نيون' ? `background:rgba(5,8,20,.55);border-radius:${latestCfg.radius}px;border:2px solid ${t.color};box-shadow:0 0 ${latestCfg.glow}px ${t.color}`
+      : latestCfg.shape === 'شريط سفلي' ? `background:linear-gradient(0deg,rgba(10,10,24,${latestCfg.bgOpacity/100}),transparent);border-radius:${latestCfg.radius}px`
+      : 'background:transparent';
+    card = `<div style="display:flex;align-items:center;gap:16px;padding:12px 16px;font-family:'${latestCfg.font}','Segoe UI',Tahoma,sans-serif;${shapeBg}">
       ${frameHTML(person, d, w)}
-      <div style="min-width:0">
+      <div style="min-width:0;text-align:${latestCfg.alignCenter?'center':'start'}">
         ${badge}
-        <p style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:34px;font-weight:900;color:#fff;line-height:1.15;text-shadow:0 2px 10px #000,0 0 24px rgba(0,0,0,.6)">${esc(person.name)}</p>
-        <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:#c7c7e8;text-shadow:0 1px 10px #000">${esc(desc)}</p>
+        ${latestCfg.showName ? `<p style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${latestCfg.nameSize}px;font-weight:${latestCfg.bold?900:600};color:${latestCfg.nameColor};line-height:1.15;text-shadow:0 2px 10px #000,0 0 24px rgba(0,0,0,.6)">${esc(shownName)}</p>` : ''}
+        ${latestCfg.showDesc && latestCfg.showBadge ? `<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${latestCfg.descSize}px;color:${latestCfg.descColor};text-shadow:0 1px 10px #000">${esc(desc)}</p>` : ''}
       </div></div>`;
   }
-  return `<div class="latest-wrap"><div class="${latestPhase==='out'?'cycle-fade-out':'cycle-fade-in'}">${card}</div></div>`;
+  const cls = !animate ? '' : latestPhase === 'out' ? 'cycle-fade-out' : 'cycle-fade-in';
+  return `<div class="latest-wrap"><div class="${cls}">${card}</div></div>`;
 }
-function renderLatest() { root.innerHTML = latestPhase === 'hidden' ? '' : latestCardHTML(); }
-function latestTick(first) {
+function renderLatest(animate) {
+  root.innerHTML = latestPhase === 'hidden' || !latestPerson ? '' : latestCardHTML(animate);
+}
+function clearLatestTimer() { if (latestTimer) { clearTimeout(latestTimer); latestTimer = null; } }
+function pickNextPerson() {
   const keys = latestTypeParam ? [latestTypeParam]
     : Object.keys(LATEST_TYPES).filter(k=>recentQueue(k).length);
-  if (!keys.length) { latestPhase='hidden'; renderLatest(); return; }
-  if (!first || !latestKey || !keys.includes(latestKey)) {
-    const i = latestKey ? keys.indexOf(latestKey) : -1;
-    latestKey = keys[(i+1) % keys.length];
-    const queue = recentQueue(latestKey);
-    const pi = queue.findIndex(p=>personKey(p)===latestPersonKey);
-    latestPersonKey = personKey(queue[(pi+1) % queue.length] || queue[0]);
+  if (!keys.length) return false;
+  const ki = latestKey ? keys.indexOf(latestKey) : -1;
+  const nextKey = keys[(ki + 1) % keys.length];
+  const queue = recentQueue(nextKey);
+  if (!queue.length) return false;
+  /* نفس النوع: الشخص التالي بالدور؛ نوع جديد: أحدث شخص فيه.
+     شخص واحد فقط = يرجع نفسه كل مرة. */
+  let person = queue[0];
+  if (nextKey === latestKey && latestPerson) {
+    const pi = queue.findIndex(p=>personKey(p)===personKey(latestPerson));
+    person = queue[(pi + 1) % queue.length] || queue[0];
   }
-  latestPhase = 'in'; renderLatest();
+  latestKey = nextKey;
+  latestPerson = { ...person };
+  return true;
+}
+function latestShow() {
+  clearLatestTimer();
+  if (!pickNextPerson()) {
+    latestPhase = 'hidden'; latestPerson = null; renderLatest(false);
+    latestTimer = setTimeout(latestShow, 2000); /* بانتظار أول تفاعل */
+    return;
+  }
+  latestPhase = 'in';
+  renderLatest(true);
   if (!cycleOn) return;
-  latestTimers.push(setTimeout(()=>{ latestPhase='out'; renderLatest();
-    latestTimers.push(setTimeout(()=>{ latestPhase='hidden'; renderLatest(); }, 540));
-  }, latestVisibleSec*1000));
-  latestTimers.push(setTimeout(()=>latestTick(false), latestInterval*1000));
+  const shownAt = performance.now();
+  latestNextAt = shownAt + latestInterval * 1000;
+  latestTimer = setTimeout(() => {
+    latestPhase = 'out';
+    renderLatest(true);
+    latestTimer = setTimeout(() => {
+      latestPhase = 'hidden';
+      renderLatest(false);
+      const wait = Math.max(0, latestNextAt - performance.now());
+      latestTimer = setTimeout(latestShow, wait);
+    }, 540);
+  }, latestVisibleSec * 1000);
+}
+/* تحديث حالة جديد: لا إعادة رسم أثناء الدورة (حتى لا تتكرر الحركة).
+   فقط: بدء فوري إن كنا بانتظار أول تفاعل، أو تحديث الشخص عند إيقاف
+   الدورة (بطاقة ثابتة باسم آخر متفاعل). */
+function latestOnState() {
+  if (!cycleOn) {
+    const keys = latestTypeParam ? [latestTypeParam]
+      : Object.keys(LATEST_TYPES).filter(k=>recentQueue(k).length);
+    const key = keys.find(k=>recentQueue(k).length);
+    if (!key) return;
+    const person = recentQueue(key)[0];
+    if (latestPhase === 'hidden' || key !== latestKey
+      || personKey(person) !== personKey(latestPerson)) {
+      latestKey = key; latestPerson = { ...person }; latestPhase = 'in';
+      renderLatest(true);
+    }
+    return;
+  }
+  if (latestPhase === 'hidden' && !latestPerson) {
+    /* كنا فارغين: إن وصل أول تفاعل اظهر فوراً بدل انتظار الفحص */
+    const has = latestTypeParam ? recentQueue(latestTypeParam).length
+      : Object.keys(LATEST_TYPES).some(k=>recentQueue(k).length);
+    if (has) latestShow();
+  }
 }
 let latestStarted = false;
 function startLatest() {
   if (latestStarted) return; latestStarted = true;
-  latestTick(true);
-  /* if queue was empty at load, keep checking until first interaction */
-  const iv = setInterval(()=>{
-    if (latestPhase==='hidden' && !latestTimers.length) latestTick(true);
-    if (latestPhase!=='hidden') clearInterval(iv);
-  }, 2000);
+  latestShow();
 }
 
 /* ---- goal / comments / alerts / scene ---- */
@@ -369,12 +466,31 @@ function nextAlert(){
   setTimeout(nextAlert, Math.max(1500, (ev.duration||4.5)*1000));
 }
 
+let boardsSig = '';
+function renderBoards() {
+  const rows = boardRows();
+  const sig = rows.map(u=>`${u.id||u.name}|${u.avatar||''}`).join(';') + '|' + boardShape + avatarRight;
+  if (sig === boardsSig && root.innerHTML) {
+    /* نفس الأشخاص: حدّث العدادات والتعبئة فقط، بلا إعادة رسم/وميض */
+    const max = Math.max(1, ...rows.map(r=>r.value||0));
+    root.querySelectorAll('[data-val]').forEach((el, i) => {
+      const u = rows[i]; if (u) { el.textContent = fmt(u.value ?? 0); el.dataset.val = u.value ?? 0; }
+    });
+    root.querySelectorAll('[data-fill]').forEach((el, i) => {
+      const u = rows[i];
+      if (u) el.style.width = (u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0) + '%';
+    });
+    return;
+  }
+  boardsSig = sig;
+  root.innerHTML = boardsHTML();
+}
 function render(){
-  if (mode==='boards') root.innerHTML = boardsHTML();
-  else if (mode==='latest') { if (latestPhase!=='hidden') renderLatest(); }
+  if (mode==='boards') renderBoards();
+  else if (mode==='latest') latestOnState();
   else if (mode==='goal') root.innerHTML = goalHTML();
   else if (mode==='comments') root.innerHTML = commentsHTML();
-  else if (mode==='scene') root.innerHTML = `<div class="scene"><div>${boardsHTML()}</div><div>${latestCardHTML()}</div><div>${goalHTML()}</div><div>${commentsHTML()}</div></div>`;
+  else if (mode==='scene') { if (!latestPerson) pickNextPerson(); latestPhase='in'; root.innerHTML = `<div class="scene"><div>${boardsHTML()}</div><div>${latestCardHTML(false)}</div><div>${goalHTML()}</div><div>${commentsHTML()}</div></div>`; }
   else if (mode==='alerts') { /* event driven */ }
   else root.innerHTML = boardsHTML();
 }
@@ -385,7 +501,7 @@ function connectWS(){
   const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
   ws.onmessage = m => { try {
     const d = JSON.parse(m.data);
-    if (d.type==='state'){ S=d.state; render(); if(mode==='latest'&&latestPhase==='hidden'&&!latestTimers.length) latestTick(true); }
+    if (d.type==='state'){ S=d.state; render(); }
     if (d.type==='event' && mode==='alerts' && ['gift','follow','subscribe','share','alert'].includes(d.event.type)) showAlert(d.event);
     if (d.type==='test' && mode==='alerts') showAlert(d.event||{type:'gift',user:{name:'تجربة'},giftName:'Rose',count:1});
   } catch(_){} };

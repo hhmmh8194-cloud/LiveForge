@@ -58,7 +58,7 @@ function freshState() {
     latest: { like: null, follow: null, gift: null, share: null, comment: null, subscribe: null },
     recent: { like: [], follow: [], gift: [], share: [], comment: [], subscribe: [] },
     goals: { likes: 0, follows: 0, gifts: 0, coins: 0, heartme: 0, shares: 0 },
-    comments: [], startedAt: Date.now(),
+    comments: [], startedAt: Date.now(), seq: 0,
   };
 }
 let state = freshState();
@@ -108,12 +108,13 @@ function bump(map, user, amount) {
 }
 function handleEvent(ev) {
   const now = Date.now();
+  const eid = ++state.seq;
   switch (ev.type) {
     case 'like': {
       const n = Math.max(1, ev.count || 1);
       state.totalLikes += n; state.goals.likes += n;
       bump(state.likers, ev.user, n);
-      state.latest.like = { ...ev.user, count: n, at: now }; pushRecent('like', state.latest.like);
+      state.latest.like = { ...ev.user, count: n, at: now, eid }; pushRecent('like', state.latest.like);
       break;
     }
     case 'gift': {
@@ -121,26 +122,26 @@ function handleEvent(ev) {
       state.goals.gifts += ev.count || 1; state.goals.coins += coins;
       bump(state.gifters, ev.user, coins || ev.count || 1);
       if (/heart\s*me|أحبني/i.test(ev.giftName || '')) state.goals.heartme += ev.count || 1;
-      state.latest.gift = { ...ev.user, giftName: ev.giftName, coins: ev.coins, count: ev.count || 1, at: now }; pushRecent('gift', state.latest.gift);
+      state.latest.gift = { ...ev.user, giftName: ev.giftName, coins: ev.coins, count: ev.count || 1, at: now, eid }; pushRecent('gift', state.latest.gift);
       break;
     }
     case 'follow':
       state.goals.follows += 1;
-      state.latest.follow = { ...ev.user, at: now }; pushRecent('follow', state.latest.follow);
+      state.latest.follow = { ...ev.user, at: now, eid }; pushRecent('follow', state.latest.follow);
       break;
     case 'share':
       state.goals.shares += 1;
       bump(state.sharers, ev.user, 1);
-      state.latest.share = { ...ev.user, at: now }; pushRecent('share', state.latest.share);
+      state.latest.share = { ...ev.user, at: now, eid }; pushRecent('share', state.latest.share);
       break;
     case 'comment':
-      state.comments.push({ ...ev.user, text: String(ev.text || '').slice(0, 200), at: now });
+      state.comments.push({ ...ev.user, text: String(ev.text || '').slice(0, 200), at: now, cid: eid });
       if (state.comments.length > 60) state.comments.splice(0, state.comments.length - 60);
-      state.latest.comment = { ...ev.user, text: ev.text, at: now }; pushRecent('comment', state.latest.comment);
+      state.latest.comment = { ...ev.user, text: ev.text, at: now, eid }; pushRecent('comment', state.latest.comment);
       break;
     case 'subscribe':
       state.goals.heartme += 1;
-      state.latest.subscribe = { ...ev.user, at: now }; pushRecent('subscribe', state.latest.subscribe);
+      state.latest.subscribe = { ...ev.user, at: now, eid }; pushRecent('subscribe', state.latest.subscribe);
       break;
     case 'viewers':
       state.viewerCount = ev.count || 0;
