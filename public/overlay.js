@@ -123,7 +123,7 @@ function plateHTML(u, rank, d, opts) {
 
 /* winged banner (latest): avatar inside coloured plate, right end */
 function wingHTML(u, d, badge, desc, w) {
-  return `<div class="plate" style="width:${w}px;aspect-ratio:${d.aspect||2.8}">
+  return `<div class="plate" style="width:${w}px;max-width:96vw;aspect-ratio:${d.aspect||2.8}">
     <img src="/assets/${d.art}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 14px ${d.glow}66) drop-shadow(0 6px 14px rgba(0,0,0,.5))">
     <span class="avatar" style="right:22.1%;left:auto;top:55%;width:11.8%;transform:translateY(-50%);font-size:5cqw;background:radial-gradient(circle at 32% 26%,#7c3aed,#312e81 62%,#12081f 115%);box-shadow:0 0 0 .32cqw #f5c451,0 0 0 .55cqw rgba(120,72,0,.85),inset 0 -16px 28px rgba(0,0,0,.5),0 0 14px ${d.glow}88;text-shadow:0 2px 12px rgba(0,0,0,.55)">${avatarInner(u)}</span>
     <div style="position:absolute;left:15%;right:36%;top:26%;bottom:16%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.7cqw">
@@ -169,7 +169,11 @@ const boardFont = /^[A-Za-z ]{2,30}$/.test(q.get('font')||'') ? q.get('font') : 
 const bsizePct = Math.max(40, Math.min(200, +q.get('bsize') || 100));
 const boardBase = (boardDesign.kind==='banner'||boardDesign.kind==='fill')
   ? (boardShape==='list' ? 540 : 720) : (boardShape==='list' ? 460 : 720);
-const boardSize = Math.max(280, Math.min(1400, +q.get('size') || Math.min(innerWidth, Math.round(boardBase * bsizePct / 100))));
+function boardSize() {
+  const availW = mode === 'scene' ? innerWidth / 2 : innerWidth;
+  const wanted = +q.get('size') || Math.round(boardBase * bsizePct / 100);
+  return Math.max(200, Math.min(1400, wanted, availW));
+}
 
 function boardRows() {
   if (!S) return [];
@@ -211,7 +215,7 @@ function boardsHTML() {
   const max = Math.max(1, ...rows.map(r=>r.value||0));
   const fillPct = u => u && u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0;
   const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind,fillPct:fillPct(u),showValue:showValue&&showValues,mirror:avatarRight,showCrown:showCrowns});
-  const wrap = inner => `<div id="boardwrap" style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative${boardFont?`;font-family:'${boardFont}','Segoe UI',Tahoma,sans-serif`:''}">${inner}</div>`;
+  const wrap = inner => `<div id="boardwrap" style="width:${boardSize()}px;max-width:100vw;margin:0 auto;padding:14px;position:relative${boardFont?`;font-family:'${boardFont}','Segoe UI',Tahoma,sans-serif`:''}">${inner}</div>`;
   if (!rows.length) return wrap(''); /* transparent until first interaction */
   const total = rows.length;
   if (boardShape === 'list') {
@@ -276,7 +280,10 @@ if (latestVisibleSec >= latestInterval) {
   latestVisibleSec = [10,5,4,3].find(v => v < latestInterval) ?? Math.max(1, latestInterval - 2);
 }
 const csizePct = clampInt(q.get('csize'), 100, 40, 200);
-const latestSize = Math.max(240, Math.min(1400, (+q.get('size') || Math.min(innerWidth - 24, 640)) * csizePct / 100));
+function latestSize() {
+  const wanted = (+q.get('size') || 640) * csizePct / 100;
+  return Math.max(200, Math.min(1400, wanted, innerWidth - 24, (innerHeight - 24) * 2.8));
+}
 const hexParam = (name, dflt) => /^#[0-9a-fA-F]{6}$/.test(q.get(name)||'') ? q.get(name) : dflt;
 const latestCfg = {
   showBadge: q.get('badge') !== '0', showDesc: q.get('desc') !== '0',
@@ -294,11 +301,13 @@ const latestCfg = {
   glow: clampInt(q.get('glow'), 40, 0, 100),
 };
 
+const RECENT_TTL = 90 * 1000; /* يختفي الاسم بعد 90 ثانية بلا تفاعل جديد */
 function recentQueue(key) {
-  const list = (S?.recent?.[key] || []).filter(p=>p?.name);
+  const cutoff = Date.now() - RECENT_TTL;
+  const list = (S?.recent?.[key] || []).filter(p=>p?.name && (p.at || 0) > cutoff);
   if (list.length) return list;
   const latest = S?.latest?.[key];
-  return latest?.name ? [latest] : [];
+  return latest?.name && (latest.at || 0) > cutoff ? [latest] : [];
 }
 const personKey = p => String(p?.id || p?.username || p?.name || '').toLowerCase();
 /* لقطة ثابتة للشخص المعروض: تحديثات الحالة أثناء الظهور لا تبدّله
@@ -320,11 +329,11 @@ function latestCardHTML(animate) {
   let card;
   if (d.kind === 'wing') {
     card = wingHTML({ ...person, name: latestCfg.showName ? shownName : '' }, d,
-      badge, latestCfg.showDesc ? desc : '', latestSize);
+      badge, latestCfg.showDesc ? desc : '', latestSize());
   } else if (d.kind === 'banner' || d.kind === 'fill') {
-    card = `<div style="width:${latestSize}px;max-width:96vw">${plateHTML(person, 1, d, { valueKind:'heart', showValue:false, mirror:true })}</div>`;
+    card = `<div style="width:${latestSize()}px;max-width:96vw">${plateHTML(person, 1, d, { valueKind:'heart', showValue:false, mirror:true })}</div>`;
   } else {
-    const w = Math.min(latestSize * 0.42, innerHeight * 0.55, 300) * (csizePct/100);
+    const w = Math.max(72, Math.min(latestSize() * 0.42, innerHeight * 0.55, innerWidth * 0.42, 300));
     const shapeBg = latestCfg.shape === 'زجاجي' ? `background:rgba(255,255,255,${latestCfg.bgOpacity/220});backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);border-radius:${latestCfg.radius}px`
       : latestCfg.shape === 'داكن صلب' ? `background:rgba(10,10,24,${latestCfg.bgOpacity/100});border-radius:${latestCfg.radius}px`
       : latestCfg.shape === 'متدرج' ? `background:linear-gradient(90deg,${t.color}55,rgba(124,58,237,${latestCfg.bgOpacity/100}));border-radius:${latestCfg.radius}px`
@@ -333,12 +342,12 @@ function latestCardHTML(animate) {
       : latestCfg.shape === 'إطار نيون' ? `background:rgba(5,8,20,.55);border-radius:${latestCfg.radius}px;border:2px solid ${t.color};box-shadow:0 0 ${latestCfg.glow}px ${t.color}`
       : latestCfg.shape === 'شريط سفلي' ? `background:linear-gradient(0deg,rgba(10,10,24,${latestCfg.bgOpacity/100}),transparent);border-radius:${latestCfg.radius}px`
       : 'background:transparent';
-    card = `<div style="display:flex;align-items:center;gap:16px;padding:12px 16px;font-family:'${latestCfg.font}','Segoe UI',Tahoma,sans-serif;${shapeBg}">
+    card = `<div style="display:flex;align-items:center;gap:16px;padding:12px 16px;max-width:96vw;max-height:96vh;font-family:'${latestCfg.font}','Segoe UI',Tahoma,sans-serif;${shapeBg}">
       ${frameHTML(person, d, w)}
       <div style="min-width:0;text-align:${latestCfg.alignCenter?'center':'start'}">
         ${badge}
-        ${latestCfg.showName ? `<p style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${latestCfg.nameSize}px;font-weight:${latestCfg.bold?900:600};color:${latestCfg.nameColor};line-height:1.15;text-shadow:0 2px 10px #000,0 0 24px rgba(0,0,0,.6)">${esc(shownName)}</p>` : ''}
-        ${latestCfg.showDesc && latestCfg.showBadge ? `<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${latestCfg.descSize}px;color:${latestCfg.descColor};text-shadow:0 1px 10px #000">${esc(desc)}</p>` : ''}
+        ${latestCfg.showName ? `<p style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:min(${latestCfg.nameSize}px,9vw);font-weight:${latestCfg.bold?900:600};color:${latestCfg.nameColor};line-height:1.15;text-shadow:0 2px 10px #000,0 0 24px rgba(0,0,0,.6)">${esc(shownName)}</p>` : ''}
+        ${latestCfg.showDesc && latestCfg.showBadge ? `<p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:min(${latestCfg.descSize}px,5vw);color:${latestCfg.descColor};text-shadow:0 1px 10px #000">${esc(desc)}</p>` : ''}
       </div></div>`;
   }
   const cls = !animate ? '' : latestPhase === 'out' ? 'cycle-fade-out' : 'cycle-fade-in';
@@ -352,19 +361,25 @@ function pickNextPerson() {
   const keys = latestTypeParam ? [latestTypeParam]
     : Object.keys(LATEST_TYPES).filter(k=>recentQueue(k).length);
   if (!keys.length) return false;
-  const ki = latestKey ? keys.indexOf(latestKey) : -1;
-  const nextKey = keys[(ki + 1) % keys.length];
-  const queue = recentQueue(nextKey);
-  if (!queue.length) return false;
-  /* نفس النوع: الشخص التالي بالدور؛ نوع جديد: أحدث شخص فيه.
-     شخص واحد فقط = يرجع نفسه كل مرة. */
-  let person = queue[0];
-  if (nextKey === latestKey && latestPerson) {
-    const pi = queue.findIndex(p=>personKey(p)===personKey(latestPerson));
-    person = queue[(pi + 1) % queue.length] || queue[0];
+  if (latestTypeParam) {
+    const queue = recentQueue(latestTypeParam);
+    if (!queue.length) return false; /* لا متفاعلين: البطاقة مخفية تماماً */
+    let person = queue[0];
+    if (latestPerson) {
+      const pi = queue.findIndex(p=>personKey(p)===personKey(latestPerson));
+      person = queue[(pi + 1) % queue.length] || queue[0];
+    }
+    latestKey = latestTypeParam;
+    latestPerson = { ...person };
+    return true;
   }
-  latestKey = nextKey;
-  latestPerson = { ...person };
+  /* رابط عام: دور على كل المتفاعلين بكل الأنواع واحداً واحداً */
+  const entries = keys.flatMap(k => recentQueue(k).map(p => ({ k, p })));
+  if (!entries.length) return false;
+  const cur = entries.findIndex(e => e.k === latestKey && personKey(e.p) === personKey(latestPerson));
+  const next = entries[(cur + 1) % entries.length];
+  latestKey = next.k;
+  latestPerson = { ...next.p };
   return true;
 }
 function latestShow() {
@@ -394,6 +409,15 @@ function latestShow() {
    فقط: بدء فوري إن كنا بانتظار أول تفاعل، أو تحديث الشخص عند إيقاف
    الدورة (بطاقة ثابتة باسم آخر متفاعل). */
 function latestOnState() {
+  const anyPeople = Object.keys(LATEST_TYPES).some(k=>recentQueue(k).length);
+  if (S && !anyPeople && latestPerson) {
+    /* صُفّرت البيانات (قطع اتصال/حساب جديد): لا يبقى اسم قديم على الشاشة */
+    clearLatestTimer();
+    latestPhase = 'hidden'; latestPerson = null; latestKey = null;
+    renderLatest(false);
+    latestTimer = setTimeout(latestShow, 2000);
+    return;
+  }
   if (!cycleOn) {
     const keys = latestTypeParam ? [latestTypeParam]
       : Object.keys(LATEST_TYPES).filter(k=>recentQueue(k).length);
@@ -427,7 +451,7 @@ function goalHTML() {
   const cur = S ? (S.goals[kind] ?? 0) : 0;
   const pct = Math.min(100, Math.round(cur/target*100));
   const title = kind==='likes'?'هدف الإعجابات':kind==='follows'?'هدف المتابعة':kind==='gifts'?'هدف الهدايا':'هدف هدية أحبني';
-  const h = Math.min(420, innerHeight*0.6);
+  const h = Math.max(120, Math.min(420, innerHeight*0.6, innerWidth*0.8));
   return `<div class="goalwrap"><div class="goaltitle">${title}</div>
   <svg width="${h}" height="${h}" viewBox="0 0 100 100">
     <defs><clipPath id="hc"><path d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 18 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88Z"/></clipPath>
@@ -473,7 +497,7 @@ function fitBoards() {
   const w = document.getElementById && document.getElementById('boardwrap');
   if (!w || !w.scrollHeight) return;
   w.style.transform = '';
-  const h = w.scrollHeight, wd = w.scrollWidth || boardSize;
+  const h = w.scrollHeight, wd = w.scrollWidth || boardSize();
   const scale = Math.min(1, innerHeight / h, innerWidth / wd);
   if (scale < 1) {
     w.style.transform = `scale(${scale})`;
@@ -511,10 +535,19 @@ function render(){
 }
 render();
 if (mode==='latest') startLatest();
-window.addEventListener('resize', ()=>{ if (mode==='boards') fitBoards(); });
+let resizeTimer = null;
+window.addEventListener('resize', ()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(()=>{
+    if (mode==='boards') { boardsSig=''; renderBoards(); }
+    else if (mode==='latest') { if (latestPhase!=='hidden' && latestPerson) renderLatest(false); }
+    else render();
+  }, 150);
+});
 
 function connectWS(){
   const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen = ()=>{ if (typeof fetchState==='function') fetchState(); };
   ws.onmessage = m => { try {
     const d = JSON.parse(m.data);
     if (d.type==='state'){ S=d.state; render(); }
@@ -525,5 +558,7 @@ function connectWS(){
   ws.onerror = ()=>{ try{ws.close();}catch(_){} };
 }
 connectWS();
+async function fetchState(){ try{ const r=await fetch('/api/state',{cache:'no-store'}); const d=await r.json(); if(d.state){ S=d.state; render(); } }catch(_){} }
+fetchState();
 /* polling fallback if WS blocked in some browser sources */
 setInterval(async ()=>{ try{ const r=await fetch('/api/state'); const d=await r.json(); if(d.state){ S=d.state; render(); } }catch(_){} }, 5000);

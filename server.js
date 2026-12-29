@@ -45,7 +45,7 @@ app.get('/assets/:name', (req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1h',
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('index.html')) res.set('Cache-Control', 'no-cache');
+    if (filePath.endsWith('index.html') || filePath.endsWith('overlay.html') || filePath.endsWith('overlay.js')) res.set('Cache-Control', 'no-cache');
   },
 }));
 
@@ -66,13 +66,24 @@ let state = freshState();
 function top(map, n = 10) {
   return Object.values(map).sort((a, b) => b.value - a.value).slice(0, n);
 }
+const RECENT_TTL = 90 * 1000; // المتفاعل يبقى بالدور 90 ثانية من آخر تفاعل، بعدها يختفي
+function freshRecent() {
+  const cutoff = Date.now() - RECENT_TTL;
+  const recent = {}, latest = {};
+  for (const k of Object.keys(state.recent)) {
+    recent[k] = state.recent[k].filter(p => (p.at || 0) > cutoff);
+    latest[k] = state.latest[k] && (state.latest[k].at || 0) > cutoff ? state.latest[k] : null;
+  }
+  return { recent, latest };
+}
 function publicState() {
+  const fr = freshRecent();
   return {
     connected: state.connected, connecting: state.connecting, username: state.username,
     roomId: state.roomId, error: state.error, mock: state.mock,
     viewerCount: state.viewerCount, totalLikes: state.totalLikes,
     topLikers: top(state.likers), topGifters: top(state.gifters), topSharers: top(state.sharers),
-    latest: state.latest, recent: state.recent, goals: state.goals, comments: state.comments.slice(-30),
+    latest: fr.latest, recent: fr.recent, goals: state.goals, comments: state.comments.slice(-30),
     startedAt: state.startedAt,
   };
 }
@@ -90,6 +101,13 @@ function pushState() { // throttle state pushes to 4/s
   stateTimer = setTimeout(() => { stateTimer = null; broadcast({ type: 'state', state: publicState() }); }, 250);
 }
 wss.on('connection', (ws) => ws.send(JSON.stringify({ type: 'state', state: publicState() })));
+setInterval(() => { if (wss.clients.size) broadcast({ type: 'state', state: publicState() }); }, 10000);
+/* تصفير كامل: عند قطع الاتصال أو الاتصال بحساب جديد لا تبقى أسماء/عدادات قديمة */
+function resetAggregates(keep = {}) {
+  const seq = state.seq; // cid/eid يبقى متزايداً حتى لا يتكرر نطق قديم
+  state = { ...freshState(), seq, ...keep };
+  broadcast({ type: 'state', state: publicState() });
+}
 
 /* ---------------- event normalization ---------------- */
 function pushRecent(kind, entry) {
@@ -168,9 +186,10 @@ function pickUser(d) {
     avatar: typeof avatar === 'string' ? avatar : '',
   };
 }
-async function connectTikTok(username) {
+async function connectTikTok(username, fresh = true) {
   disconnectTikTok(false);
   wantConnected = true;
+  if (fresh) resetAggregates({ connecting: true, username }); // حساب جديد/إعادة اتصال يدوية: ابدأ من الصفر
   state.connecting = true; state.error = null; state.username = username; pushState();
   let TikTokLiveConnection, WebcastEvent, ControlEvent;
   try {
@@ -225,7 +244,7 @@ async function connectTikTok(username) {
 }
 function scheduleReconnect(username) {
   clearTimeout(reconnectTimer);
-  reconnectTimer = setTimeout(() => { if (wantConnected) connectTikTok(username).catch(() => {}); }, 20000);
+  reconnectTimer = setTimeout(() => { if (wantConnected) connectTikTok(username, false).catch(() => {}); }, 20000); // إعادة اتصال تلقائية بنفس الجلسة: لا تصفير
 }
 function disconnectTikTok(clearWant = true) {
   if (clearWant) wantConnected = false;
@@ -280,11 +299,16 @@ app.post('/api/connect', async (req, res) => { // public: username + connect onl
   connectTikTok(username).catch(() => {});
   res.json({ ok: true, connecting: true, username });
 });
-app.post('/api/disconnect', (req, res) => { disconnectTikTok(); state.username = null; pushState(); res.json({ ok: true }); });
+app.post('/api/disconnect', (req, res) => {
+  disconnectTikTok();
+  setMock(false);
+  resetAggregates(); // العدادات والأسماء تصفّر فوراً عند قطع الاتصال
+  res.json({ ok: true });
+});
 app.post('/api/reset', auth, (req, res) => {
   const keep = { connected: state.connected, username: state.username, mock: state.mock, roomId: state.roomId };
-  state = { ...freshState(), ...keep };
-  pushState(); res.json({ ok: true });
+  resetAggregates(keep);
+  res.json({ ok: true });
 });
 app.post('/api/test-event', auth, (req, res) => { mockEvent(req.body?.kind); res.json({ ok: true }); });
 app.post('/api/mock', auth, (req, res) => { setMock(!!req.body?.on); res.json({ ok: true, mock: state.mock }); });
