@@ -303,7 +303,7 @@ async function sendCodeEmail(email, code) {
       body: JSON.stringify({ sender: { name: 'Nova Stream', email: process.env.BREVO_SENDER || 'hhmmh8194@gmail.com' }, to: [{ email }],
         subject: 'رمز تأكيد Nova Stream: ' + code,
         htmlContent: '<div dir="rtl" style="font-family:sans-serif"><h2>Nova Stream</h2><p>رمز التأكيد تبعك:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">' + code + '</p><p>بينتهي بعد 10 دقائق.</p></div>' }) });
-    if (!r.ok) console.log('BREVO fail', r.status, await r.text().catch(()=>''));
+    global.__mailErr = r.ok ? '' : (r.status + ' ' + (await r.text().catch(()=>'')).slice(0,300));
     return r.ok;
   }
   if (process.env.SMTP_USER && process.env.SMTP_PASS && !process.env.RESEND_API_KEY) {
@@ -330,7 +330,7 @@ app.post('/api/auth/request-code', async (req, res) => {
   const code = String(Math.floor(100000 + Math.random() * 900000));
   codes[email] = { code, exp: Date.now() + 10 * 60 * 1000, name };
   const sent = await sendCodeEmail(email, code).catch(() => false);
-  res.json({ ok: true, sent, exists: !!users[email] });
+  res.json({ ok: true, sent, exists: !!users[email], mailErr: global.__mailErr || '' });
 });
 app.post('/api/auth/verify', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
