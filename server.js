@@ -297,6 +297,14 @@ const saveUsers = () => { try { fs.writeFileSync(usersFile, JSON.stringify(users
 const codes = {}; // email -> {code, exp, name}
 const sessions = {}; // token -> email
 async function sendCodeEmail(email, code) {
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const nodemailer = require('nodemailer');
+    const tr = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+    await tr.sendMail({ from: 'Nova Stream <' + process.env.SMTP_USER + '>', to: email,
+      subject: 'رمز تأكيد Nova Stream: ' + code,
+      html: '<div dir="rtl" style="font-family:sans-serif"><h2>Nova Stream</h2><p>رمز التأكيد تبعك:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">' + code + '</p><p>بينتهي بعد 10 دقائق.</p></div>' });
+    return true;
+  }
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.log('MAIL not configured; code for', email, code); return false; }
   const r = await fetch('https://api.resend.com/emails', { method: 'POST',
