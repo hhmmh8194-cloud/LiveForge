@@ -1,0 +1,275 @@
+'use strict';
+/* Nova Stream — production server
+   TikTok LIVE events (username only, unofficial connector) -> WebSocket -> OBS overlays.
+   No TikTok password is ever asked or stored. */
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+const app = express();
+app.use(express.json({ limit: '64kb' }));
+/* Design assets ship as base64 text (.webp.b64) so the repo stays text-only;
+   decode on the fly with an in-memory cache. */
+const fs = require('fs');
+const assetCache = new Map();
+app.get('/assets/:name', (req, res, next) => {
+  const name = path.basename(req.params.name);
+  if (!name.endsWith('.webp')) return next();
+  if (!assetCache.has(name)) {
+    try {
+      const dir = path.join(__dirname, 'public', 'assets');
+      let b64;
+      try { b64 = fs.readFileSync(path.join(dir, name + '.b64'), 'utf8'); }
+      catch {
+        b64 = fs.readdirSync(dir).filter(f => f.startsWith(name + '.b64.part')).sort()
+          .map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+        if (!b64) throw new Error('asset not found');
+      }
+      assetCache.set(name, Buffer.from(b64, 'base64'));
+    } catch { return next(); }
+  }
+  res.type('image/webp').set('Cache-Control', 'public, max-age=86400').send(assetCache.get(name));
+});
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+
+/* ---------------- state ---------------- */
+function freshState() {
+  return {
+    connected: false, connecting: false, username: null, roomId: null, error: null,
+    mock: false, viewerCount: 0, totalLikes: 0,
+    likers: {}, gifters: {}, sharers: {}, // key -> {name, avatar, value}
+    latest: { like: null, follow: null, gift: null, share: null, comment: null, subscribe: null },
+    goals: { likes: 0, follows: 0, gifts: 0, coins: 0, heartme: 0, shares: 0 },
+    comments: [], startedAt: Date.now(),
+  };
+}
+let state = freshState();
+
+function top(map, n = 10) {
+  return Object.values(map).sort((a, b) => b.value - a.value).slice(0, n);
+}
+function publicState() {
+  return {
+    connected: state.connected, connecting: state.connecting, username: state.username,
+    roomId: state.roomId, error: state.error, mock: state.mock,
+    viewerCount: state.viewerCount, totalLikes: state.totalLikes,
+    topLikers: top(state.likers), topGifters: top(state.gifters), topSharers: top(state.sharers),
+    latest: state.latest, goals: state.goals, comments: state.comments.slice(-30),
+    startedAt: state.startedAt,
+  };
+}
+
+/* ---------------- websocket ---------------- */
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+function broadcast(msg) {
+  const s = JSON.stringify(msg);
+  for (const c of wss.clients) if (c.readyState === 1) c.send(s);
+}
+let stateTimer = null;
+function pushState() { // throttle state pushes to 4/s
+  if (stateTimer) return;
+  stateTimer = setTimeout(() => { stateTimer = null; broadcast({ type: 'state', state: publicState() }); }, 250);
+}
+wss.on('connection', (ws) => ws.send(JSON.stringify({ type: 'state', state: publicState() })));
+
+/* ---------------- event normalization ---------------- */
+function bump(map, user, amount) {
+  const key = (user.id || user.name || '؟').toLowerCase();
+  if (!map[key]) map[key] = { name: user.name, avatar: user.avatar || '', value: 0 };
+  map[key].value += amount;
+  if (user.avatar) map[key].avatar = user.avatar;
+  if (user.name) map[key].name = user.name;
+}
+function handleEvent(ev) {
+  const now = Date.now();
+  switch (ev.type) {
+    case 'like': {
+      const n = Math.max(1, ev.count || 1);
+      state.totalLikes += n; state.goals.likes += n;
+      bump(state.likers, ev.user, n);
+      state.latest.like = { ...ev.user, count: n, at: now };
+      break;
+    }
+    case 'gift': {
+      const coins = (ev.coins || 0) * (ev.count || 1);
+      state.goals.gifts += ev.count || 1; state.goals.coins += coins;
+      bump(state.gifters, ev.user, coins || ev.count || 1);
+      if (/heart\s*me|أحبني/i.test(ev.giftName || '')) state.goals.heartme += ev.count || 1;
+      state.latest.gift = { ...ev.user, giftName: ev.giftName, coins: ev.coins, count: ev.count || 1, at: now };
+      break;
+    }
+    case 'follow':
+      state.goals.follows += 1;
+      state.latest.follow = { ...ev.user, at: now };
+      break;
+    case 'share':
+      state.goals.shares += 1;
+      bump(state.sharers, ev.user, 1);
+      state.latest.share = { ...ev.user, at: now };
+      break;
+    case 'comment':
+      state.comments.push({ ...ev.user, text: String(ev.text || '').slice(0, 200), at: now });
+      if (state.comments.length > 60) state.comments.splice(0, state.comments.length - 60);
+      state.latest.comment = { ...ev.user, text: ev.text, at: now };
+      break;
+    case 'subscribe':
+      state.goals.heartme += 1;
+      state.latest.subscribe = { ...ev.user, at: now };
+      break;
+    case 'viewers':
+      state.viewerCount = ev.count || 0;
+      break;
+    case 'join':
+      break;
+    default:
+      return;
+  }
+  broadcast({ type: 'event', event: { ...ev, at: now } });
+  pushState();
+}
+
+/* ---------------- TikTok connector ---------------- */
+let conn = null, reconnectTimer = null, wantConnected = false;
+function pickUser(d) {
+  const u = d.user || d;
+  const avatar =
+    u.profilePictureUrl || u.profilePicture?.url?.[0] || u.avatarThumb?.urlList?.[0] ||
+    d.profilePictureUrl || '';
+  return {
+    id: u.uniqueId || u.displayId || u.userId || d.uniqueId || '',
+    name: u.nickname || u.uniqueId || u.displayId || d.nickname || d.uniqueId || 'مشاهد',
+    avatar: typeof avatar === 'string' ? avatar : '',
+  };
+}
+async function connectTikTok(username) {
+  disconnectTikTok(false);
+  wantConnected = true;
+  state.connecting = true; state.error = null; state.username = username; pushState();
+  let TikTokLiveConnection, WebcastEvent, ControlEvent;
+  try {
+    ({ TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector'));
+  } catch (e) {
+    state.connecting = false; state.error = 'مكتبة الربط غير مثبتة: ' + e.message; pushState();
+    throw e;
+  }
+  const opts = {};
+  if (process.env.TIKTOK_SIGN_API_KEY) opts.apiKey = process.env.TIKTOK_SIGN_API_KEY;
+  conn = new TikTokLiveConnection(username.replace(/^@/, ''), opts);
+  const on = (names, fn) => {
+    for (const n of names) {
+      const ev = (WebcastEvent && WebcastEvent[n]) || (ControlEvent && ControlEvent[n]) || n.toLowerCase();
+      try { conn.on(ev, fn); } catch (_) {}
+    }
+  };
+  on(['CHAT'], d => handleEvent({ type: 'comment', user: pickUser(d), text: d.comment || d.content || '' }));
+  on(['LIKE'], d => handleEvent({ type: 'like', user: pickUser(d), count: d.likeCount || d.count || 1, total: d.totalLikeCount }));
+  on(['GIFT'], d => {
+    const g = d.gift || d.extendedGiftInfo || {};
+    const type = g.type ?? d.giftType;
+    if (type === 1 && !d.repeatEnd) return; // streak gift: count once at end
+    handleEvent({
+      type: 'gift', user: pickUser(d),
+      giftName: g.name || d.giftName || 'هدية',
+      coins: g.diamondCount ?? g.cost ?? d.diamondCount ?? 0,
+      count: d.repeatCount || 1,
+    });
+  });
+  on(['FOLLOW'], d => handleEvent({ type: 'follow', user: pickUser(d) }));
+  on(['SHARE'], d => handleEvent({ type: 'share', user: pickUser(d) }));
+  on(['MEMBER', 'JOIN'], d => handleEvent({ type: 'join', user: pickUser(d) }));
+  on(['SUBSCRIBE', 'SUPER_FAN'], d => handleEvent({ type: 'subscribe', user: pickUser(d) }));
+  on(['ROOM_USER', 'VIEWERS'], d => handleEvent({ type: 'viewers', count: d.viewerCount ?? d.count ?? 0 }));
+  on(['DISCONNECTED', 'STREAM_END'], () => {
+    state.connected = false; pushState();
+    if (wantConnected) scheduleReconnect(username);
+  });
+  conn.on('error', (e) => { console.error('[tiktok] error:', e?.info || e?.message || e); });
+  try {
+    const s = await conn.connect();
+    state.connected = true; state.connecting = false; state.roomId = s?.roomId || null; state.error = null;
+    console.log(`[tiktok] connected @${username} room=${state.roomId}`);
+  } catch (e) {
+    state.connected = false; state.connecting = false;
+    state.error = 'تعذّر الاتصال — تأكد أن البث مباشر الآن وأن اسم المستخدم صحيح. (' + (e?.info || e?.message || e) + ')';
+    console.error('[tiktok] connect failed:', state.error);
+    if (wantConnected) scheduleReconnect(username);
+  }
+  pushState();
+}
+function scheduleReconnect(username) {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => { if (wantConnected) connectTikTok(username).catch(() => {}); }, 20000);
+}
+function disconnectTikTok(clearWant = true) {
+  if (clearWant) wantConnected = false;
+  clearTimeout(reconnectTimer);
+  if (conn) { try { conn.disconnect(); } catch (_) {} conn = null; }
+  state.connected = false; state.connecting = false;
+}
+
+/* ---------------- mock mode ---------------- */
+let mockTimer = null;
+const MOCK_NAMES = ['سارة', 'أحمد', 'نورة', 'خالد', 'ليان', 'عمر', 'ريم', 'يوسف', 'هيا', 'فارس', 'دانا', 'سامي'];
+const MOCK_GIFTS = [['وردة', 1], ['قلب أحبني', 1], ['عطر', 20], ['دونات', 30], ['تاج صغير', 99], ['قلب اليد', 100], ['مجرة', 1000], ['أسد', 29999]];
+const MOCK_COMMENTS = ['بث جميل 🌟', 'شكراً لدعمكم 💙', 'أهلاً بالجميع 👋', 'منوّرين!', 'كبّسوا يا جماعة 🔥', 'أحلى بث', 'تابعوا المضيف ❤️'];
+function mockUser() {
+  const name = MOCK_NAMES[Math.floor(Math.random() * MOCK_NAMES.length)];
+  return { id: name, name, avatar: '' };
+}
+function mockEvent(kind) {
+  const user = mockUser();
+  kind = kind || ['like', 'like', 'like', 'gift', 'follow', 'share', 'comment'][Math.floor(Math.random() * 7)];
+  if (kind === 'like') handleEvent({ type: 'like', user, count: 1 + Math.floor(Math.random() * 40) });
+  else if (kind === 'gift') { const [g, c] = MOCK_GIFTS[Math.floor(Math.random() * MOCK_GIFTS.length)]; handleEvent({ type: 'gift', user, giftName: g, coins: c, count: 1 }); }
+  else if (kind === 'follow') handleEvent({ type: 'follow', user });
+  else if (kind === 'share') handleEvent({ type: 'share', user });
+  else if (kind === 'comment') handleEvent({ type: 'comment', user, text: MOCK_COMMENTS[Math.floor(Math.random() * MOCK_COMMENTS.length)] });
+  else if (kind === 'subscribe') handleEvent({ type: 'subscribe', user });
+  else if (kind === 'heartme') handleEvent({ type: 'gift', user, giftName: 'قلب أحبني', coins: 1, count: 1 });
+}
+function setMock(onOff) {
+  state.mock = !!onOff;
+  clearInterval(mockTimer); mockTimer = null;
+  if (state.mock) {
+    state.viewerCount = 128;
+    mockTimer = setInterval(() => { mockEvent(); if (Math.random() < .3) state.viewerCount = Math.max(10, state.viewerCount + Math.floor(Math.random() * 21) - 8); }, 1400);
+  }
+  pushState();
+}
+
+/* ---------------- REST ---------------- */
+function auth(req, res, next) {
+  if (!ADMIN_TOKEN) return next();
+  const t = req.headers['x-admin-token'] || req.query.token;
+  if (t === ADMIN_TOKEN) return next();
+  res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+}
+app.get('/healthz', (req, res) => res.json({ ok: true, uptime: process.uptime() }));
+app.get('/api/status', (req, res) => res.json({ ok: true, connected: state.connected, connecting: state.connecting, username: state.username, mock: state.mock, error: state.error, viewerCount: state.viewerCount }));
+app.get('/api/state', (req, res) => res.json({ ok: true, state: publicState() }));
+app.post('/api/connect', auth, async (req, res) => {
+  const username = String(req.body?.username || '').trim().replace(/^@/, '');
+  if (!username) return res.status(400).json({ ok: false, error: 'اكتب اسم مستخدم TikTok' });
+  connectTikTok(username).catch(() => {});
+  res.json({ ok: true, connecting: true, username });
+});
+app.post('/api/disconnect', auth, (req, res) => { disconnectTikTok(); state.username = null; pushState(); res.json({ ok: true }); });
+app.post('/api/reset', auth, (req, res) => {
+  const keep = { connected: state.connected, username: state.username, mock: state.mock, roomId: state.roomId };
+  state = { ...freshState(), ...keep };
+  pushState(); res.json({ ok: true });
+});
+app.post('/api/test-event', auth, (req, res) => { mockEvent(req.body?.kind); res.json({ ok: true }); });
+app.post('/api/mock', auth, (req, res) => { setMock(!!req.body?.on); res.json({ ok: true, mock: state.mock }); });
+
+/* overlay routes -> single overlay page, mode from path */
+app.get('/overlay/:mode', (req, res) => res.sendFile(path.join(__dirname, 'public', 'overlay.html')));
+
+server.listen(PORT, () => {
+  console.log(`Nova Stream production listening on :${PORT}`);
+  if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME).catch(() => {});
+});

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nova-stream
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: TIKTOK_USERNAME
+        sync: false
+      - key: TIKTOK_SIGN_API_KEY
+        sync: false
