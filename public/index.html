@@ -1,145 +1,54 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nova Stream — لوحة التحكم</title>
-<link rel="stylesheet" href="/style.css"></head>
+<title>Nova Stream — نوفا ستريم | أدوات بث TikTok المباشر</title>
+<meta name="description" content="نوفا ستريم: لوحات صدارة، أليرتات، أهداف، قارئ صوتي وأوفرلايات شفافة لبثك على TikTok.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
 <body>
-<div style="max-width:1100px;margin:0 auto;padding:20px">
-  <h1 style="font-size:34px">🌌 Nova Stream <span class="muted">نوفا ستريم — نسخة الإنتاج</span></h1>
-  <p class="muted" style="margin:6px 0 18px">اربط بثك على TikTok باسم المستخدم فقط، وانسخ روابط الأوفرلاي الشفافة إلى OBS أو TikTok LIVE Studio.</p>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <div class="grid grid2">
-    <div class="card">
-      <h2>🔴 الاتصال بالبث</h2>
-      <p class="muted" style="margin:8px 0">لازم يكون البث مباشراً الآن حتى ينجح الاتصال. ما منطلب كلمة مرور أبداً.</p>
-      <div class="linkrow">
-        <input id="username" placeholder="اسم مستخدم TikTok بدون @" style="flex:1">
-        <button class="btn" id="connectBtn">اتصال</button>
-        <button class="btn ghost" id="disconnectBtn">قطع</button>
-      </div>
-      <div class="linkrow">
-        <input id="token" type="password" placeholder="رمز الإدارة ADMIN_TOKEN (إذا فعّلته)" style="flex:1">
-      </div>
-      <p>الحالة: <span class="badge off" id="statusBadge">غير متصل</span> <span class="muted" id="statusText"></span></p>
-      <p class="muted" id="errorText" style="color:#f87171"></p>
-      <div class="linkrow" style="margin-top:12px">
-        <button class="btn ghost" id="mockBtn">🧪 وضع التجربة: إيقاف</button>
-        <button class="btn ghost" id="resetBtn">♻️ تصفير الجلسة</button>
-      </div>
-      <h3 style="margin-top:16px">تجربة حدث</h3>
-      <div class="linkrow" style="flex-wrap:wrap">
-        <button class="btn ghost" data-test="like">❤️ لايك</button>
-        <button class="btn ghost" data-test="gift">🎁 هدية</button>
-        <button class="btn ghost" data-test="follow">➕ متابعة</button>
-        <button class="btn ghost" data-test="share">↗️ مشاركة</button>
-        <button class="btn ghost" data-test="comment">💬 تعليق</button>
-        <button class="btn ghost" data-test="heartme">💗 أحبني</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>📊 البث الآن</h2>
-      <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
-        <div><div class="stat" id="viewers">0</div><div class="muted">مشاهد</div></div>
-        <div><div class="stat" id="likes">0</div><div class="muted">إعجاب</div></div>
-        <div><div class="stat" id="coins">0</div><div class="muted">عملة</div></div>
-      </div>
-      <h3 style="margin-top:14px">👑 أقوى المعجبين</h3><table id="topLikers"></table>
-      <h3 style="margin-top:14px">🪙 أقوى الداعمين</h3><table id="topGifters"></table>
-    </div>
+<header class="topbar">
+  <button class="iconbtn burger" id="burger" aria-label="القائمة">☰</button>
+  <a class="brand" href="#/home" data-nav="home">
+    <span class="brandmark">✦</span>
+    <span class="brandtxt">Nova Stream<small>نوفا ستريم</small></span>
+  </a>
+  <div class="accountcard">
+    <span class="accavatar" id="accAvatar">ن</span>
+    <span class="acctxt"><b id="accName">صاحب الموقع</b><small id="accLive">لا يوجد بث نشط</small></span>
   </div>
-
-  <div class="card" style="margin-top:16px">
-    <h2>🔗 روابط الأوفرلاي (شفافة — جاهزة للـ OBS)</h2>
-    <div class="linkrow" style="margin-top:10px">
-      <label>التصميم:</label>
-      <select id="designSel">
-        <option value="royalgold">شريط التاج الذهبي الملكي</option>
-        <option value="green">شريط الزمرد الأخضر</option>
-        <option value="lavender">شريط اللافندر الحالم</option>
-        <option value="red">شريط اللهب الأحمر</option>
-        <option value="bubble">شريط فقاعات البحر</option>
-        <option value="goldleaf">شريط أوراق الذهب</option>
-        <option value="fairy">شريط جنية القمر</option>
-        <option value="purplemoon">شريط هلال المجرّة</option>
-        <option value="fill-red">شريط التعبئة الأحمر</option>
-        <option value="fill-blue">شريط التعبئة الأزرق</option>
-        <option value="fill-yellow">شريط التعبئة الأصفر</option>
-        <option value="crown">تاج الأجنحة الذهبية</option>
-        <option value="ruby">ياقوتة اللهب الملكية</option>
-        <option value="girl">تاج الفراشات الوردي (متحرك)</option>
-        <option value="boy">حلقة البرق الزرقاء (متحرك)</option>
-      </select>
-      <label>هدف أحبني:</label>
-      <input id="goalTarget" type="number" value="100" style="width:90px">
-    </div>
-    <div id="links"></div>
-    <h3 style="margin-top:16px">طريقة الإضافة في OBS</h3>
-    <ol class="muted" style="line-height:2;padding-inline-start:20px">
-      <li>انسخ رابط الأوفرلاي اللي بدك ياه.</li>
-      <li>في OBS: المصادر ← + ← متصفح (Browser).</li>
-      <li>الصق الرابط، والعرض 800 والارتفاع 1000 تقريباً للوحات، وفعّل «إيقاف المصدر عند عدم الظهور» إذا بدك.</li>
-      <li>الخلفية شفافة تلقائياً، فبيظهر التصميم فوق بثك مباشرة.</li>
-    </ol>
+  <div class="connectbar">
+    <input id="ttUser" placeholder="اسم مستخدم TikTok" autocomplete="off" dir="ltr">
+    <button class="btn cyan" id="connectBtn">اتصال</button>
+    <button class="btn ghost hidden" id="disconnectBtn">قطع</button>
+    <span class="pill off" id="connPill">غير متصل</span>
+    <span class="ttlabel">TikTok</span>
   </div>
-  <p class="muted" style="margin-top:14px">Nova Stream — الربط مع TikTok غير رسمي وقد يتوقف إذا غيّرت TikTok نظامها؛ وضع التجربة بيشتغل دائماً للاختبار.</p>
+  <div class="counters">
+    <div><small>المشاهدون الآن</small><b id="cViewers">—</b></div>
+    <div><small>إجمالي مشاهدات البث</small><b id="cTotal">—</b></div>
+  </div>
+  <select id="langSel" class="langsel" aria-label="اللغة">
+    <option value="ar" selected>AR · العربية</option><option value="en">English</option>
+    <option value="de">Deutsch</option><option value="tr">Türkçe</option>
+  </select>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main" id="main"></main>
 </div>
-<script>
-const $ = id => document.getElementById(id);
-const token = () => $('token').value.trim();
-const headers = () => ({ 'Content-Type': 'application/json', ...(token() ? { 'x-admin-token': token() } : {}) });
-async function post(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: headers(), body: JSON.stringify(body || {}) });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) alert(d.error || 'حدث خطأ');
-  return d;
-}
-$('connectBtn').onclick = () => post('/api/connect', { username: $('username').value });
-$('disconnectBtn').onclick = () => post('/api/disconnect');
-$('resetBtn').onclick = () => post('/api/reset');
-let mock = false;
-$('mockBtn').onclick = async () => { mock = !mock; await post('/api/mock', { on: mock }); $('mockBtn').textContent = '🧪 وضع التجربة: ' + (mock ? 'شغال' : 'إيقاف'); };
-document.querySelectorAll('[data-test]').forEach(b => b.onclick = () => post('/api/test-event', { kind: b.dataset.test }));
 
-function renderLinks() {
-  const d = $('designSel').value, t = $('goalTarget').value || 100, o = location.origin;
-  const items = [
-    ['👑 لوحة أقوى المعجبين', `${o}/overlay/boards?type=likes&design=${d}`],
-    ['🪙 لوحة أقوى الداعمين', `${o}/overlay/boards?type=gifts&design=${d}`],
-    ['↗️ لوحة أقوى المشاركين', `${o}/overlay/boards?type=shares&design=${d}`],
-    ['✨ آخر التفاعلات', `${o}/overlay/latest?design=${['crown','ruby','girl','boy'].includes(d) ? d : 'crown'}`],
-    ['💗 هدف أحبني', `${o}/overlay/goal?kind=heartme&target=${t}`],
-    ['❤️ هدف الإعجابات', `${o}/overlay/goal?kind=likes&target=10000`],
-    ['💬 التعليقات', `${o}/overlay/comments`],
-    ['🎁 تنبيهات الهدايا والمتابعة', `${o}/overlay/alerts?design=${['crown','ruby','girl','boy'].includes(d) ? d : 'girl'}`],
-    ['🖼️ الشاشة الكاملة (الكل معاً)', `${o}/overlay/scene?design=${d}&target=${t}`],
-  ];
-  $('links').innerHTML = items.map(([label, url]) =>
-    `<div class="linkrow"><span style="min-width:210px">${label}</span><input readonly value="${url}"><button class="btn ghost" onclick="navigator.clipboard.writeText('${url}');this.textContent='✅ تم'">نسخ</button><a class="btn ghost" style="text-decoration:none" target="_blank" href="${url}">معاينة</a></div>`).join('');
-}
-$('designSel').onchange = renderLinks; $('goalTarget').oninput = renderLinks; renderLinks();
+<div class="edgebtns">
+  <a href="#" title="Telegram" onclick="return toast('قناة تلغرام قريباً')">✈️</a>
+  <a href="#" title="Discord" onclick="return toast('سيرفر ديسكورد قريباً')">💬</a>
+</div>
+<button class="assistant" onclick="toast('مساعد نوفا: اختر قسماً من القائمة، اربط بثك من الأعلى، وانسخ روابط الأوفرلاي إلى OBS.')" aria-label="المساعد">✦</button>
+<div class="toastwrap" id="toastWrap"></div>
+<div class="modalwrap hidden" id="modalWrap"><div class="modal" id="modalBox"></div></div>
 
-function rows(el, list, icon) {
-  el.innerHTML = (list && list.length) ? list.slice(0, 5).map((u, i) =>
-    `<tr><td>${i + 1}</td><td>${u.name}</td><td>${icon} ${(+u.value).toLocaleString('en-US')}</td></tr>`).join('')
-    : '<tr><td class="muted">لسا ما في بيانات</td></tr>';
-}
-function applyState(s) {
-  const b = $('statusBadge');
-  b.textContent = s.connected ? 'متصل @' + (s.username || '') : s.connecting ? 'جارٍ الاتصال…' : s.mock ? 'وضع التجربة' : 'غير متصل';
-  b.className = 'badge ' + (s.connected || s.mock ? 'on' : 'off');
-  $('errorText').textContent = s.error || '';
-  $('viewers').textContent = (+s.viewerCount || 0).toLocaleString('en-US');
-  $('likes').textContent = (+s.totalLikes || 0).toLocaleString('en-US');
-  $('coins').textContent = (+s.goals.coins || 0).toLocaleString('en-US');
-  rows($('topLikers'), s.topLikers, '❤️'); rows($('topGifters'), s.topGifters, '🪙');
-}
-function connectWS() {
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onmessage = m => { try { const d = JSON.parse(m.data); if (d.type === 'state') applyState(d.state); } catch (_) {} };
-  ws.onclose = () => setTimeout(connectWS, 2000);
-}
-connectWS();
-fetch('/api/state').then(r => r.json()).then(d => applyState(d.state)).catch(() => {});
-</script>
+<script src="/app.js"></script>
 </body></html>
