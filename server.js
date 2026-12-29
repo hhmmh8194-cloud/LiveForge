@@ -296,8 +296,8 @@ app.get('/api/tts', (req, res) => {
   const pitch = Math.max(-50, Math.min(50, parseInt(req.query.pitch) || 0));
   if (!text) return res.status(400).json({ ok: false, error: 'no text' });
   const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const url = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&Sec-MS-GEC=' + edgeToken() + '&Sec-MS-GEC-Version=1-130.0.2849.68';
-  const ws = new WSClient(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0', Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold' } });
+  const url = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&ConnectionId=' + crypto.randomUUID().replace(/-/g, '') + '&Sec-MS-GEC=' + edgeToken() + '&Sec-MS-GEC-Version=1-143.0.3650.75';
+  const ws = new WSClient(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0', Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold', 'Accept-Encoding': 'gzip, deflate, br', 'Accept-Language': 'en-US,en;q=0.9' } });
   const chunks = []; let done = false;
   const finish = (err) => { if (done) return; done = true; try { ws.close(); } catch {}
     if (err || !chunks.length) return res.status(502).json({ ok: false, error: 'tts failed' });
@@ -312,7 +312,8 @@ app.get('/api/tts', (req, res) => {
     if (isBinary) { const buf = Buffer.from(data); const idx = buf.indexOf('Path:audio\r\n\r\n'); if (idx >= 0) chunks.push(buf.subarray(idx + 14)); }
     else if (String(data).includes('Path:turn.end')) { clearTimeout(timer); finish(); }
   });
-  ws.on('error', () => { clearTimeout(timer); finish(new Error('ws')); });
+  ws.on('error', (e) => { clearTimeout(timer); console.log('TTS ws error', e.message); finish(new Error('ws')); });
+  ws.on('unexpected-response', (req2, res2) => { console.log('TTS unexpected', res2.statusCode); });
 });
 
 /* overlay routes -> single overlay page, mode from path */
