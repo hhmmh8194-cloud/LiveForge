@@ -280,6 +280,41 @@ app.post('/api/reset', auth, (req, res) => {
 app.post('/api/test-event', auth, (req, res) => { mockEvent(req.body?.kind); res.json({ ok: true }); });
 app.post('/api/mock', auth, (req, res) => { setMock(!!req.body?.on); res.json({ ok: true, mock: state.mock }); });
 
+/* ---- server-side neural TTS (Microsoft Edge Read Aloud) ----
+   Browser-direct Edge WS is blocked on many networks; proxy it here.
+   GET /api/tts?text=...&voice=ar-EG-SalmaNeural&rate=0&pitch=0 -> audio/mpeg */
+const crypto = require('crypto');
+const WSClient = require('ws');
+function edgeToken() {
+  const ticks = Math.floor((Date.now() / 1000 + 11644473600) / 300) * 300 * 10000000;
+  return crypto.createHash('sha256').update(String(ticks) + '6A5AA1D4EAFF4E9FB37E23D68491D6F4').digest('hex').toUpperCase();
+}
+app.get('/api/tts', (req, res) => {
+  const text = String(req.query.text || '').slice(0, 400).trim();
+  const voice = /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(req.query.voice || '') ? req.query.voice : 'ar-EG-SalmaNeural';
+  const rate = Math.max(-50, Math.min(100, parseInt(req.query.rate) || 0));
+  const pitch = Math.max(-50, Math.min(50, parseInt(req.query.pitch) || 0));
+  if (!text) return res.status(400).json({ ok: false, error: 'no text' });
+  const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const url = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&Sec-MS-GEC=' + edgeToken() + '&Sec-MS-GEC-Version=1-130.0.2849.68';
+  const ws = new WSClient(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0', Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold' } });
+  const chunks = []; let done = false;
+  const finish = (err) => { if (done) return; done = true; try { ws.close(); } catch {}
+    if (err || !chunks.length) return res.status(502).json({ ok: false, error: 'tts failed' });
+    res.type('audio/mpeg').set('Cache-Control', 'public, max-age=3600').send(Buffer.concat(chunks)); };
+  const timer = setTimeout(() => finish(new Error('timeout')), 20000);
+  ws.on('open', () => {
+    ws.send('X-Timestamp:' + new Date().toISOString() + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}');
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.slice(0, 5)}"><voice name="${voice}"><prosody rate="${rate >= 0 ? '+' : ''}${rate}%" pitch="${pitch >= 0 ? '+' : ''}${pitch}Hz">${esc}</prosody></voice></speak>`;
+    ws.send('X-RequestId:' + crypto.randomUUID().replace(/-/g, '') + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + new Date().toISOString() + '\r\nPath:ssml\r\n\r\n' + ssml);
+  });
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) { const buf = Buffer.from(data); const idx = buf.indexOf('Path:audio\r\n\r\n'); if (idx >= 0) chunks.push(buf.subarray(idx + 14)); }
+    else if (String(data).includes('Path:turn.end')) { clearTimeout(timer); finish(); }
+  });
+  ws.on('error', () => { clearTimeout(timer); finish(new Error('ws')); });
+});
+
 /* overlay routes -> single overlay page, mode from path */
 app.get('/overlay/:mode', (req, res) => res.sendFile(path.join(__dirname, 'public', 'overlay.html')));
 
