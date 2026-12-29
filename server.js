@@ -265,13 +265,13 @@ function auth(req, res, next) {
 app.get('/healthz', (req, res) => res.json({ ok: true, uptime: process.uptime() }));
 app.get('/api/status', (req, res) => res.json({ ok: true, connected: state.connected, connecting: state.connecting, username: state.username, mock: state.mock, error: state.error, viewerCount: state.viewerCount }));
 app.get('/api/state', (req, res) => res.json({ ok: true, state: publicState() }));
-app.post('/api/connect', auth, async (req, res) => {
+app.post('/api/connect', async (req, res) => { // public: username + connect only, per owner
   const username = String(req.body?.username || '').trim().replace(/^@/, '');
   if (!username) return res.status(400).json({ ok: false, error: 'اكتب اسم مستخدم TikTok' });
   connectTikTok(username).catch(() => {});
   res.json({ ok: true, connecting: true, username });
 });
-app.post('/api/disconnect', auth, (req, res) => { disconnectTikTok(); state.username = null; pushState(); res.json({ ok: true }); });
+app.post('/api/disconnect', (req, res) => { disconnectTikTok(); state.username = null; pushState(); res.json({ ok: true }); });
 app.post('/api/reset', auth, (req, res) => {
   const keep = { connected: state.connected, username: state.username, mock: state.mock, roomId: state.roomId };
   state = { ...freshState(), ...keep };
