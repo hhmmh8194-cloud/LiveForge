@@ -15,11 +15,11 @@ let S = null;
 const DESIGNS = {
   'anim-girl-crown': { art:'frame-anim-girl-crown-sv8wc36b.webp', kind:'frame', fit:{x:50,y:52,d:52}, c1:'#fda4af', c2:'#e11d48', accent:'#fda4af', artCrown:1 },
   'anim-boy-blue': { art:'frame-anim-boy-blue-gepsma37.webp', kind:'frame', fit:{x:50,y:50,d:74}, c1:'#38bdf8', c2:'#2563eb', accent:'#38bdf8' },
-  'user-crown-wings': { art:'user-crown-wings.webp', kind:'frame', fit:{x:50,y:57,d:50}, c1:'#fbbf24', c2:'#b91c1c', accent:'#fcd34d', artCrown:1 },
-  'user-ruby-flame': { art:'user-ruby-frame.webp', kind:'frame', fit:{x:50,y:48,d:56}, c1:'#f87171', c2:'#991b1b', accent:'#fbbf24' },
-  'user-skull-frame': { art:'user-skull-frame.webp', kind:'frame', fit:{x:50,y:56,d:58}, c1:'#e5e7eb', c2:'#7f1d1d', accent:'#ef4444' },
-  'user-gothic-roses': { art:'user-gothic-roses.webp', kind:'frame', fit:{x:53,y:48,d:70}, c1:'#fb7185', c2:'#881337', accent:'#e11d48' },
-  'user-hibiscus-hearts': { art:'user-hibiscus-hearts.webp', kind:'frame', fit:{x:48,y:50,d:66}, c1:'#fca5a5', c2:'#991b1b', accent:'#fb2c55' },
+  'user-crown-wings': { art:'frame-user-crown-wings-v0c7k4p1.webp', kind:'frame', fit:{x:50,y:57,d:50}, c1:'#fbbf24', c2:'#b91c1c', accent:'#fcd34d', artCrown:1 },
+  'user-ruby-flame': { art:'frame-user-ruby-wfkgqefg.webp', kind:'frame', fit:{x:50,y:48,d:56}, c1:'#f87171', c2:'#991b1b', accent:'#fbbf24' },
+  'user-skull-frame': { art:'frame-user-skull-qyknxygp.webp', kind:'frame', fit:{x:50,y:56,d:58}, c1:'#e5e7eb', c2:'#7f1d1d', accent:'#ef4444' },
+  'user-gothic-roses': { art:'frame-user-gothic-roses-mk6dpkxr.webp', kind:'frame', fit:{x:53,y:48,d:70}, c1:'#fb7185', c2:'#881337', accent:'#e11d48' },
+  'user-hibiscus-hearts': { art:'frame-user-hibiscus-nm5a0xwa.webp', kind:'frame', fit:{x:48,y:50,d:66}, c1:'#fca5a5', c2:'#991b1b', accent:'#fb2c55' },
   'hero-sakura': { art:'frame-sakura-s1xe42h0.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#f9a8d4', c2:'#ec4899', accent:'#fda4af' },
   'hero-lavender': { art:'frame-lavender-ntq9nhak.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#c4b5fd', c2:'#8b5cf6', accent:'#e9d5ff' },
   'hero-neon': { art:'frame-neon-f6yg9pj5.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#22d3ee', c2:'#e879f9', accent:'#22d3ee' },
@@ -27,18 +27,18 @@ const DESIGNS = {
   'fillbar-red': { art:'frame-fillbar-red-x42wzh0p.png', kind:'fill', aspect:834/228, c1:'#ff8a75', c2:'#991b1b', accent:'#ef4444' },
   'fillbar-blue': { art:'frame-fillbar-blue-88tvz6gg.png', kind:'fill', aspect:834/232, c1:'#7dd3fc', c2:'#1e3a8a', accent:'#0ea5e9' },
   'fillbar-yellow': { art:'frame-fillbar-yellow-2pn51twn.png', kind:'fill', aspect:842/234, c1:'#fde68a', c2:'#92400e', accent:'#f59e0b' },
-  'banner2-green': { art:'user-banner2-green.webp', kind:'banner', aspect:932/234, circle:{x:13.8,y:51.9,d:70}, inset:6, c1:'#6ee7b7', c2:'#065f46', accent:'#10b981' },
-  'banner2-lavender': { art:'user-banner2-lavender.webp', kind:'banner', aspect:969/234, circle:{x:13.2,y:47.9,d:58}, inset:6, c1:'#ddd6fe', c2:'#6d28d9', accent:'#a78bfa' },
-  'banner2-red': { art:'user-banner2-red.webp', kind:'banner', aspect:955/234, circle:{x:13.4,y:53.8,d:60}, inset:7, c1:'#fca5a5', c2:'#7f1d1d', accent:'#ef4444' },
-  'banner2-bubble': { art:'user-banner2-bubble.webp', kind:'banner', aspect:965/282, circle:{x:13.3,y:55.5,d:50}, inset:6, c1:'#bae6fd', c2:'#0369a1', accent:'#38bdf8' },
-  'banner2-goldleaf': { art:'user-banner2-goldleaf.webp', kind:'banner', aspect:1013/258, circle:{x:12.4,y:53.5,d:62}, inset:13, c1:'#fde68a', c2:'#92400e', accent:'#f59e0b' },
-  'banner2-fairy': { art:'user-banner2-fairy.webp', kind:'banner', aspect:1218/286, circle:{x:10.5,y:57.5,d:46}, inset:27, c1:'#e9d5ff', c2:'#7e22ce', accent:'#c084fc' },
-  'banner2-purplemoon': { art:'user-banner2-purplemoon.webp', kind:'banner', aspect:1031/266, circle:{x:16.1,y:55.5,d:56}, inset:8, c1:'#d8b4fe', c2:'#581c87', accent:'#a855f7' },
-  'banner2-royalgold': { art:'user-banner2-royalgold.webp', kind:'banner', aspect:1145/341, circle:{x:17.2,y:52.5,d:44}, inset:10, c1:'#fde68a', c2:'#b45309', accent:'#f59e0b', artCrown:1 },
+  'banner2-green': { art:'frame-banner2-green-wpz8mb5y.webp', kind:'banner', aspect:932/234, circle:{x:13.8,y:51.9,d:70}, inset:6, c1:'#6ee7b7', c2:'#065f46', accent:'#10b981' },
+  'banner2-lavender': { art:'frame-banner2-lavender-k76hwha5.webp', kind:'banner', aspect:969/234, circle:{x:13.2,y:47.9,d:58}, inset:6, c1:'#ddd6fe', c2:'#6d28d9', accent:'#a78bfa' },
+  'banner2-red': { art:'frame-banner2-red-paz9syj7.webp', kind:'banner', aspect:955/234, circle:{x:13.4,y:53.8,d:60}, inset:7, c1:'#fca5a5', c2:'#7f1d1d', accent:'#ef4444' },
+  'banner2-bubble': { art:'frame-banner2-bubble-anrzjwy9.webp', kind:'banner', aspect:965/282, circle:{x:13.3,y:55.5,d:50}, inset:6, c1:'#bae6fd', c2:'#0369a1', accent:'#38bdf8' },
+  'banner2-goldleaf': { art:'frame-banner2-goldleaf-qj6xrmd0.webp', kind:'banner', aspect:1013/258, circle:{x:12.4,y:53.5,d:62}, inset:13, c1:'#fde68a', c2:'#92400e', accent:'#f59e0b' },
+  'banner2-fairy': { art:'frame-banner2-fairy-5vzma4x2.webp', kind:'banner', aspect:1218/286, circle:{x:10.5,y:57.5,d:46}, inset:27, c1:'#e9d5ff', c2:'#7e22ce', accent:'#c084fc' },
+  'banner2-purplemoon': { art:'frame-banner2-purplemoon-1n2cwy32.webp', kind:'banner', aspect:1031/266, circle:{x:16.1,y:55.5,d:56}, inset:8, c1:'#d8b4fe', c2:'#581c87', accent:'#a855f7' },
+  'banner2-royalgold': { art:'frame-banner2-royalgold-146nfq29.webp', kind:'banner', aspect:1145/341, circle:{x:17.2,y:52.5,d:44}, inset:10, c1:'#fde68a', c2:'#b45309', accent:'#f59e0b', artCrown:1 },
   /* latest winged banners */
-  'user-banner-blue': { art:'user-banner-blue.webp', kind:'wing', aspect:1470/526, glow:'#38bdf8' },
-  'user-banner-red': { art:'user-banner-red.webp', kind:'wing', aspect:1472/528, glow:'#f87171' },
-  'user-banner-purple': { art:'user-banner-purple.webp', kind:'wing', aspect:1472/512, glow:'#c084fc' },
+  'user-banner-blue': { art:'frame-banner-blue-7c5f1wzf.webp', kind:'wing', aspect:1470/526, glow:'#38bdf8' },
+  'user-banner-red': { art:'frame-banner-red-sphgvqmt.webp', kind:'wing', aspect:1472/528, glow:'#f87171' },
+  'user-banner-purple': { art:'frame-banner-purple-5qp89xt6.webp', kind:'wing', aspect:1472/512, glow:'#c084fc' },
 };
 const ALIAS = { royalgold:'banner2-royalgold', green:'banner2-green', lavender:'banner2-lavender', red:'banner2-red',
   bubble:'banner2-bubble', goldleaf:'banner2-goldleaf', fairy:'banner2-fairy', purplemoon:'banner2-purplemoon',
@@ -148,8 +148,11 @@ const fadeOrder = (vPos, hLocal, hGroup, hBase, total) => fadeVec.x !== 0
 /* ---- boards ---- */
 const boardType = ['likes','gifts','shares','support','likesgifts'].includes(q.get('type')) ? q.get('type') : 'likes';
 const VALUE_KIND = { likes:'heart', gifts:'gift', shares:'share', support:'coin', likesgifts:'heartcoin' };
+const valueKind = ['heart','gift','share','coin','heartcoin'].includes(q.get('kind')) ? q.get('kind') : VALUE_KIND[boardType];
+const mainColor = /^#[0-9a-fA-F]{6}$/.test(q.get('color')||'') ? q.get('color') : null;
 const boardDesign = designOf(q.get('design')) ||
   (boardType === 'likes' ? DESIGNS['banner2-royalgold'] : boardType === 'shares' ? DESIGNS['anim-boy-blue'] : DESIGNS['banner2-royalgold']);
+if (mainColor) boardDesign.accent = mainColor;
 const boardShape = q.get('shape') === 'list' ? 'list' : 'podium';
 const places = Math.min(10, Math.max(1, +q.get('places') || 7));
 const boardSize = Math.max(280, Math.min(1400, +q.get('size') || Math.min(innerWidth, 720)));
@@ -172,7 +175,7 @@ function mergeLikesGifts() {
   return Object.values(map).sort((a,b)=>b.value-a.value);
 }
 function valueLine(u, big) {
-  return `<span style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;color:#ffd97a;font-size:${big?18:16}px;text-shadow:0 2px 10px rgba(0,0,0,.8)">${valueIcon(VALUE_KIND[boardType], big?24:21)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`;
+  return `<span style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;color:#ffd97a;font-size:${big?18:16}px;text-shadow:0 2px 10px rgba(0,0,0,.8)">${valueIcon(valueKind, big?24:21)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`;
 }
 function namePlate(u, rank, d) {
   const big = rank === 1;
@@ -192,7 +195,7 @@ function boardsHTML() {
   const isPlate = d.kind === 'banner' || d.kind === 'fill';
   const max = Math.max(1, ...rows.map(r=>r.value||0));
   const fillPct = u => u && u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0;
-  const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind:VALUE_KIND[boardType],fillPct:fillPct(u),showValue});
+  const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind,fillPct:fillPct(u),showValue});
   const wrap = inner => `<div style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative">${inner}</div>`;
   if (!rows.length) return wrap(''); /* transparent until first interaction */
   const total = rows.length;
