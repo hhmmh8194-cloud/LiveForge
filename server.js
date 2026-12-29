@@ -288,6 +288,53 @@ app.post('/api/reset', auth, (req, res) => {
 app.post('/api/test-event', auth, (req, res) => { mockEvent(req.body?.kind); res.json({ ok: true }); });
 app.post('/api/mock', auth, (req, res) => { setMock(!!req.body?.on); res.json({ ok: true, mock: state.mock }); });
 
+
+/* ---------------- email auth (passwordless code) ---------------- */
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'bdbrgbdbd@gmail.com').toLowerCase();
+const usersFile = path.join(__dirname, 'users.json');
+let users = {}; try { users = JSON.parse(fs.readFileSync(usersFile, 'utf8')); } catch {}
+const saveUsers = () => { try { fs.writeFileSync(usersFile, JSON.stringify(users)); } catch {} };
+const codes = {}; // email -> {code, exp, name}
+const sessions = {}; // token -> email
+async function sendCodeEmail(email, code) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) { console.log('MAIL not configured; code for', email, code); return false; }
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: process.env.MAIL_FROM || 'Nova Stream <onboarding@resend.dev>', to: [email],
+      subject: 'رمز تأكيد Nova Stream: ' + code,
+      html: '<div dir="rtl" style="font-family:sans-serif"><h2>Nova Stream</h2><p>رمز التأكيد تبعك:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">' + code + '</p><p>بينتهي بعد 10 دقائق.</p></div>' }) });
+  return r.ok;
+}
+app.post('/api/auth/request-code', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const name = String(req.body?.name || '').trim().slice(0, 60);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'بريد غير صحيح' });
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  codes[email] = { code, exp: Date.now() + 10 * 60 * 1000, name };
+  const sent = await sendCodeEmail(email, code).catch(() => false);
+  res.json({ ok: true, sent, exists: !!users[email] });
+});
+app.post('/api/auth/verify', (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  const rec = codes[email];
+  if (!rec || rec.exp < Date.now() || rec.code !== code) return res.status(400).json({ ok: false, error: 'الرمز غير صحيح أو منتهي' });
+  delete codes[email];
+  if (!users[email]) users[email] = { email, name: rec.name || email.split('@')[0], createdAt: Date.now() };
+  if (rec.name) users[email].name = rec.name;
+  saveUsers();
+  const token = require('crypto').randomBytes(24).toString('hex');
+  sessions[token] = email;
+  res.json({ ok: true, token, user: { email, name: users[email].name, owner: email === OWNER_EMAIL } });
+});
+app.get('/api/auth/me', (req, res) => {
+  const email = sessions[String(req.headers['x-session'] || '')];
+  if (!email || !users[email]) return res.status(401).json({ ok: false });
+  res.json({ ok: true, user: { email, name: users[email].name, owner: email === OWNER_EMAIL } });
+});
+app.post('/api/auth/logout', (req, res) => { delete sessions[String(req.headers['x-session'] || '')]; res.json({ ok: true }); });
+
 /* ---- server-side neural TTS: Edge voices via msedge-tts, Google fallback ---- */
 app.get('/api/tts', async (req, res) => {
   const text = String(req.query.text || '').slice(0, 400).trim();
