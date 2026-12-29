@@ -297,6 +297,15 @@ const saveUsers = () => { try { fs.writeFileSync(usersFile, JSON.stringify(users
 const codes = {}; // email -> {code, exp, name}
 const sessions = {}; // token -> email
 async function sendCodeEmail(email, code) {
+  if (process.env.BREVO_API_KEY) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST',
+      headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { name: 'Nova Stream', email: process.env.BREVO_SENDER || 'hhmmh8194@gmail.com' }, to: [{ email }],
+        subject: 'رمز تأكيد Nova Stream: ' + code,
+        htmlContent: '<div dir="rtl" style="font-family:sans-serif"><h2>Nova Stream</h2><p>رمز التأكيد تبعك:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">' + code + '</p><p>بينتهي بعد 10 دقائق.</p></div>' }) });
+    if (!r.ok) console.log('BREVO fail', r.status, await r.text().catch(()=>''));
+    return r.ok;
+  }
   if (process.env.SMTP_USER && process.env.SMTP_PASS && !process.env.RESEND_API_KEY) {
     const nodemailer = require('nodemailer');
     const tr = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
