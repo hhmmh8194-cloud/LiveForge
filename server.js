@@ -11,6 +11,13 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const app = express();
 app.use(express.json({ limit: '64kb' }));
+app.use((req, res, next) => { // CORS so the designed preview UI can drive this backend
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, x-admin-token');
+  res.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
 /* Design assets ship as base64 text (.webp.b64) so the repo stays text-only;
    decode on the fly with an in-memory cache. */
 const fs = require('fs');
