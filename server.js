@@ -290,7 +290,7 @@ app.post('/api/mock', auth, (req, res) => { setMock(!!req.body?.on); res.json({ 
 
 
 /* ---------------- email auth (passwordless code) ---------------- */
-const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'gdrbdb2@gmail.com').toLowerCase();
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'hhmmh8194@gmail.com').toLowerCase();
 const usersFile = path.join(__dirname, 'users.json');
 let users = {}; try { users = JSON.parse(fs.readFileSync(usersFile, 'utf8')); } catch {}
 const saveUsers = () => { try { fs.writeFileSync(usersFile, JSON.stringify(users)); } catch {} };
