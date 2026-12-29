@@ -211,7 +211,7 @@ function boardsHTML() {
   const max = Math.max(1, ...rows.map(r=>r.value||0));
   const fillPct = u => u && u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0;
   const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind,fillPct:fillPct(u),showValue:showValue&&showValues,mirror:avatarRight,showCrown:showCrowns});
-  const wrap = inner => `<div style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative${boardFont?`;font-family:'${boardFont}','Segoe UI',Tahoma,sans-serif`:''}">${inner}</div>`;
+  const wrap = inner => `<div id="boardwrap" style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative${boardFont?`;font-family:'${boardFont}','Segoe UI',Tahoma,sans-serif`:''}">${inner}</div>`;
   if (!rows.length) return wrap(''); /* transparent until first interaction */
   const total = rows.length;
   if (boardShape === 'list') {
@@ -467,6 +467,19 @@ function nextAlert(){
 }
 
 let boardsSig = '';
+/* كل المراكز المختارة لازم تبين داخل مصدر الاستوديو مهما كان ارتفاعه:
+   نصغّر اللوحة كاملة لتناسب الشاشة بدل قصّ الصفوف السفلية. */
+function fitBoards() {
+  const w = document.getElementById && document.getElementById('boardwrap');
+  if (!w || !w.scrollHeight) return;
+  w.style.transform = '';
+  const h = w.scrollHeight, wd = w.scrollWidth || boardSize;
+  const scale = Math.min(1, innerHeight / h, innerWidth / wd);
+  if (scale < 1) {
+    w.style.transform = `scale(${scale})`;
+    w.style.transformOrigin = 'top center';
+  }
+}
 function renderBoards() {
   const rows = boardRows();
   const sig = rows.map(u=>`${u.id||u.name}|${u.avatar||''}`).join(';') + '|' + boardShape + avatarRight;
@@ -480,10 +493,12 @@ function renderBoards() {
       const u = rows[i];
       if (u) el.style.width = (u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0) + '%';
     });
+    fitBoards();
     return;
   }
   boardsSig = sig;
   root.innerHTML = boardsHTML();
+  fitBoards();
 }
 function render(){
   if (mode==='boards') renderBoards();
@@ -496,6 +511,7 @@ function render(){
 }
 render();
 if (mode==='latest') startLatest();
+window.addEventListener('resize', ()=>{ if (mode==='boards') fitBoards(); });
 
 function connectWS(){
   const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
