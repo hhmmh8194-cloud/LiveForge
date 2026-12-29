@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const app = express();
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '30mb' }));
 app.use((req, res, next) => { // CORS so the designed preview UI can drive this backend
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Headers', 'Content-Type, x-admin-token');
@@ -341,15 +341,22 @@ app.post('/api/auth/verify', (req, res) => {
   if (!users[email]) users[email] = { email, name: rec.name || email.split('@')[0], createdAt: Date.now() };
   if (rec.name) users[email].name = rec.name;
   saveUsers();
-  const token = require('crypto').randomBytes(24).toString('hex');
-  sessions[token] = email;
+  const token = signToken({ email, name: users[email].name, exp: Date.now() + 90*24*3600*1000 });
   res.json({ ok: true, token, user: { email, name: users[email].name, owner: email === OWNER_EMAIL } });
 });
-app.get('/api/auth/me', (req, res) => {
-  const email = sessions[String(req.headers['x-session'] || '')];
-  if (!email || !users[email]) return res.status(401).json({ ok: false });
-  res.json({ ok: true, user: { email, name: users[email].name, owner: email === OWNER_EMAIL } });
-});
+const cryptoM = require('crypto');
+const AUTH_SECRET = process.env.AUTH_SECRET || 'nova-stream-auth-secret-v1-' + OWNER_EMAIL;
+function signToken(p){ const b=Buffer.from(JSON.stringify(p)).toString('base64url'); const sig=cryptoM.createHmac('sha256',AUTH_SECRET).update(b).digest('base64url'); return b+'.'+sig; }
+function readToken(t){ try{ const [b,sig]=String(t||'').split('.'); if(!b||!sig) return null; const exp=cryptoM.createHmac('sha256',AUTH_SECRET).update(b).digest('base64url'); if(sig.length!==exp.length||!cryptoM.timingSafeEqual(Buffer.from(sig),Buffer.from(exp))) return null; const p=JSON.parse(Buffer.from(b,'base64url').toString()); if(!p.email||p.exp<Date.now()) return null; return p; }catch{ return null; } }
+function sessionUser(req){ const p=readToken(req.headers['x-session']); if(p) return { email:p.email, name:(users[p.email]&&users[p.email].name)||p.name||p.email.split('@')[0], owner:p.email===OWNER_EMAIL }; const email=sessions[String(req.headers['x-session']||'')]; if(email&&users[email]) return {email,name:users[email].name,owner:email===OWNER_EMAIL}; return null; }
+app.get('/api/auth/me', (req, res) => { const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.json({ok:true,user:u}); });
+/* ---- shared alert store (owner publishes, everyone sees) ---- */
+const galleryFile = path.join(__dirname,'gallery.json');
+let gallery=[]; try{ gallery=JSON.parse(fs.readFileSync(galleryFile,'utf8')); }catch{}
+const saveGallery=()=>{ try{ fs.writeFileSync(galleryFile,JSON.stringify(gallery)); }catch{} };
+app.get('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.json({ok:true,alerts:gallery}); });
+app.post('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false,error:'لصاحب الموقع فقط'}); const a=req.body&&req.body.alert; if(!a||!a.id||!a.name) return res.status(400).json({ok:false}); const i=gallery.findIndex(x=>x.id===a.id); if(i>=0) gallery[i]=a; else gallery.unshift(a); saveGallery(); res.json({ok:true,count:gallery.length}); });
+app.delete('/api/gallery/:id',(req,res)=>{ const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false}); gallery=gallery.filter(x=>x.id!==req.params.id); saveGallery(); res.json({ok:true,count:gallery.length}); });
 app.post('/api/auth/logout', (req, res) => { delete sessions[String(req.headers['x-session'] || '')]; res.json({ ok: true }); });
 
 /* ---- server-side neural TTS: Edge voices via msedge-tts, Google fallback ---- */
