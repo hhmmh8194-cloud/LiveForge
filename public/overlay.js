@@ -1,147 +1,394 @@
 'use strict';
-/* Nova Stream overlays — transparent, OBS browser-source ready. */
+/* Nova Stream overlays — transparent, OBS/TikTok LIVE Studio ready.
+   Geometry, fade cycle and latest rotation mirror the site previews
+   (nova-stream-export source): avatar clipped EXACTLY inside the
+   design's measured circle, under the artwork; board fade = staggered
+   wave (220ms/place, hidden only 84-86% of cycle); latest = rotating
+   recent interactors, smooth fade in/out, single person repeats. */
 const q = new URLSearchParams(location.search);
 const mode = location.pathname.split('/').pop();
-const design = q.get('design') || 'royalgold';
-const type = q.get('type') || 'likes'; // likes|gifts|shares
-const size = Math.max(200, Math.min(1600, +q.get('size') || 640));
-const target = Math.max(1, +q.get('target') || 100);
 const root = document.getElementById('root');
+const T0 = performance.now();
 let S = null;
 
-const STRIPS = {
-  green: 'user-banner2-green.webp', lavender: 'user-banner2-lavender.webp', red: 'user-banner2-red.webp',
-  bubble: 'user-banner2-bubble.webp', goldleaf: 'user-banner2-goldleaf.webp', fairy: 'user-banner2-fairy.webp',
-  purplemoon: 'user-banner2-purplemoon.webp', royalgold: 'user-banner2-royalgold.webp',
+/* ---- design library (ids + geometry from site source) ---- */
+const DESIGNS = {
+  'anim-girl-crown': { art:'frame-anim-girl-crown-sv8wc36b.webp', kind:'frame', fit:{x:50,y:52,d:52}, c1:'#fda4af', c2:'#e11d48', accent:'#fda4af', artCrown:1 },
+  'anim-boy-blue': { art:'frame-anim-boy-blue-gepsma37.webp', kind:'frame', fit:{x:50,y:50,d:74}, c1:'#38bdf8', c2:'#2563eb', accent:'#38bdf8' },
+  'user-crown-wings': { art:'user-crown-wings.webp', kind:'frame', fit:{x:50,y:57,d:50}, c1:'#fbbf24', c2:'#b91c1c', accent:'#fcd34d', artCrown:1 },
+  'user-ruby-flame': { art:'user-ruby-frame.webp', kind:'frame', fit:{x:50,y:48,d:56}, c1:'#f87171', c2:'#991b1b', accent:'#fbbf24' },
+  'user-skull-frame': { art:'user-skull-frame.webp', kind:'frame', fit:{x:50,y:56,d:58}, c1:'#e5e7eb', c2:'#7f1d1d', accent:'#ef4444' },
+  'user-gothic-roses': { art:'user-gothic-roses.webp', kind:'frame', fit:{x:53,y:48,d:70}, c1:'#fb7185', c2:'#881337', accent:'#e11d48' },
+  'user-hibiscus-hearts': { art:'user-hibiscus-hearts.webp', kind:'frame', fit:{x:48,y:50,d:66}, c1:'#fca5a5', c2:'#991b1b', accent:'#fb2c55' },
+  'hero-sakura': { art:'frame-sakura-s1xe42h0.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#f9a8d4', c2:'#ec4899', accent:'#fda4af' },
+  'hero-lavender': { art:'frame-lavender-ntq9nhak.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#c4b5fd', c2:'#8b5cf6', accent:'#e9d5ff' },
+  'hero-neon': { art:'frame-neon-f6yg9pj5.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#22d3ee', c2:'#e879f9', accent:'#22d3ee' },
+  'hero-royal': { art:'frame-dragon-h2jy06g3.webp', kind:'hero', fit:{x:50,y:50,d:54}, c1:'#fbbf24', c2:'#dc2626', accent:'#fcd34d' },
+  'fillbar-red': { art:'frame-fillbar-red-x42wzh0p.png', kind:'fill', aspect:834/228, c1:'#ff8a75', c2:'#991b1b', accent:'#ef4444' },
+  'fillbar-blue': { art:'frame-fillbar-blue-88tvz6gg.png', kind:'fill', aspect:834/232, c1:'#7dd3fc', c2:'#1e3a8a', accent:'#0ea5e9' },
+  'fillbar-yellow': { art:'frame-fillbar-yellow-2pn51twn.png', kind:'fill', aspect:842/234, c1:'#fde68a', c2:'#92400e', accent:'#f59e0b' },
+  'banner2-green': { art:'user-banner2-green.webp', kind:'banner', aspect:932/234, circle:{x:13.8,y:51.9,d:70}, inset:6, c1:'#6ee7b7', c2:'#065f46', accent:'#10b981' },
+  'banner2-lavender': { art:'user-banner2-lavender.webp', kind:'banner', aspect:969/234, circle:{x:13.2,y:47.9,d:58}, inset:6, c1:'#ddd6fe', c2:'#6d28d9', accent:'#a78bfa' },
+  'banner2-red': { art:'user-banner2-red.webp', kind:'banner', aspect:955/234, circle:{x:13.4,y:53.8,d:60}, inset:7, c1:'#fca5a5', c2:'#7f1d1d', accent:'#ef4444' },
+  'banner2-bubble': { art:'user-banner2-bubble.webp', kind:'banner', aspect:965/282, circle:{x:13.3,y:55.5,d:50}, inset:6, c1:'#bae6fd', c2:'#0369a1', accent:'#38bdf8' },
+  'banner2-goldleaf': { art:'user-banner2-goldleaf.webp', kind:'banner', aspect:1013/258, circle:{x:12.4,y:53.5,d:62}, inset:13, c1:'#fde68a', c2:'#92400e', accent:'#f59e0b' },
+  'banner2-fairy': { art:'user-banner2-fairy.webp', kind:'banner', aspect:1218/286, circle:{x:10.5,y:57.5,d:46}, inset:27, c1:'#e9d5ff', c2:'#7e22ce', accent:'#c084fc' },
+  'banner2-purplemoon': { art:'user-banner2-purplemoon.webp', kind:'banner', aspect:1031/266, circle:{x:16.1,y:55.5,d:56}, inset:8, c1:'#d8b4fe', c2:'#581c87', accent:'#a855f7' },
+  'banner2-royalgold': { art:'user-banner2-royalgold.webp', kind:'banner', aspect:1145/341, circle:{x:17.2,y:52.5,d:44}, inset:10, c1:'#fde68a', c2:'#b45309', accent:'#f59e0b', artCrown:1 },
+  /* latest winged banners */
+  'user-banner-blue': { art:'user-banner-blue.webp', kind:'wing', aspect:1470/526, glow:'#38bdf8' },
+  'user-banner-red': { art:'user-banner-red.webp', kind:'wing', aspect:1472/528, glow:'#f87171' },
+  'user-banner-purple': { art:'user-banner-purple.webp', kind:'wing', aspect:1472/512, glow:'#c084fc' },
 };
-const FILLBARS = { 'fill-red': ['user-fillbar-red.webp', '#e63950'], 'fill-blue': ['user-fillbar-blue.webp', '#2f7fe0'], 'fill-yellow': ['user-fillbar-yellow.webp', '#e8b64c'] };
-const FRAMES = {
-  crown: ['user-crown-wings.webp', 50, 57, 50], ruby: ['user-ruby-frame.webp', 50, 50, 56],
-  skull: ['user-skull-frame.webp', 50, 58, 62], roses: ['user-gothic-roses.webp', 54, 47, 74],
-  hibiscus: ['user-hibiscus-hearts.webp', 47, 50, 72],
-  girl: ['girl-crown-anim.webp', 50, 52, 58], boy: ['boy-blue-anim.webp', 50, 50, 80],
-};
-const ICON = { likes: '❤️', gifts: '🪙', shares: '↗️' };
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = n => (+n || 0).toLocaleString('en-US');
-const avatarOf = u => u?.avatar || 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#16283c"/><circle cx="50" cy="38" r="18" fill="#7d93a8"/><ellipse cx="50" cy="82" rx="26" ry="18" fill="#7d93a8"/></svg>');
+const ALIAS = { royalgold:'banner2-royalgold', green:'banner2-green', lavender:'banner2-lavender', red:'banner2-red',
+  bubble:'banner2-bubble', goldleaf:'banner2-goldleaf', fairy:'banner2-fairy', purplemoon:'banner2-purplemoon',
+  'fill-red':'fillbar-red', 'fill-blue':'fillbar-blue', 'fill-yellow':'fillbar-yellow',
+  crown:'user-crown-wings', ruby:'user-ruby-flame', skull:'user-skull-frame', roses:'user-gothic-roses',
+  hibiscus:'user-hibiscus-hearts', girl:'anim-girl-crown', boy:'anim-boy-blue' };
+const designOf = id => DESIGNS[ALIAS[id] || id] || null;
 
-function plateHTML(u, rank, max, w) {
-  const isFill = FILLBARS[design];
-  const img = isFill ? FILLBARS[design][0] : (STRIPS[design] || STRIPS.royalgold);
-  const pct = max ? Math.max(8, Math.round(u.value / max * 100)) : 0;
-  const fs = Math.max(14, w * 0.045);
-  return `<div class="plate" style="width:${w}px">
-    ${isFill ? `<div class="fill" style="left:20%;top:24%;height:52%;width:${pct * 0.66}%;background:linear-gradient(90deg,${FILLBARS[design][1]},${FILLBARS[design][1]}cc)"></div>` : ''}
-    <img class="bg" src="/assets/${img}" alt="">
-    <img class="avatar" src="${esc(avatarOf(u))}" style="left:2.2%;top:9%;width:${w * 0.145}px;height:${w * 0.145}px" alt="">
-    <div class="rank" style="left:0;bottom:2%;width:${fs * 1.5}px;height:${fs * 1.5}px;font-size:${fs * 0.8}px">${rank}</div>
-    <div class="name" style="right:24%;top:26%;font-size:${fs}px;max-width:52%">${esc(u.name)}</div>
-    <div class="value" style="left:9%;top:30%;font-size:${fs}px">${ICON[type] || ''} ${fmt(u.value)}</div>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (+n || 0).toLocaleString('en-US');
+const hueOf = name => [...String(name||'')].reduce((a,ch)=>a+ch.charCodeAt(0)*37,0)%360;
+const RANK_BG = ['linear-gradient(145deg,#fde68a,#d97706)','linear-gradient(145deg,#f1f5f9,#94a3b8)','linear-gradient(145deg,#fdba74,#b45309)'];
+const rankBg = r => r<=3 ? RANK_BG[r-1] : 'linear-gradient(145deg,#334155,#1e293b)';
+const rankFg = r => r<=3 ? '#2a1a05' : '#e2e8f0';
+
+/* graphic value icons (coin/heart/share/gift), never unit text */
+let uid = 0;
+function valueIcon(kind, size) {
+  size = size || 18; const id = 'vg' + (++uid);
+  if (kind === 'heart') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0;filter:drop-shadow(0 1px 4px rgba(251,44,85,.7))"><defs><radialGradient id="${id}" cx="35%" cy="28%" r="85%"><stop offset="0%" stop-color="#fda4af"/><stop offset="55%" stop-color="#fb2c55"/><stop offset="100%" stop-color="#be123c"/></radialGradient></defs><path d="M12 20.6S3.4 15.2 2 10.2C.9 6.4 3.2 3.6 6.4 3.6c2 0 3.6 1.1 5.6 3.3 2-2.2 3.6-3.3 5.6-3.3 3.2 0 5.5 2.8 4.4 6.6C20.6 15.2 12 20.6 12 20.6Z" fill="url(#${id})" stroke="#881337" stroke-width=".8"/><ellipse cx="8" cy="7.6" rx="2.6" ry="1.5" fill="#fff" opacity=".65" transform="rotate(-24 8 7.6)"/></svg>`;
+  if (kind === 'share') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0"><path d="M13.2 3.2 21 10.4l-7.8 7.2v-4.4c-4.9 0-8 1.7-10.2 4.6.4-6.6 3.8-10.4 10.2-11.1V3.2Z" fill="#22d3ee" stroke="rgba(255,255,255,.65)" stroke-width=".8" stroke-linejoin="round"/></svg>`;
+  if (kind === 'gift') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0"><rect x="3.4" y="9.4" width="17.2" height="3.6" rx="1" fill="#f59e0b" stroke="#92400e" stroke-width=".8"/><path d="M5 13h14v7.2a1.4 1.4 0 0 1-1.4 1.4H6.4A1.4 1.4 0 0 1 5 20.2V13Z" fill="#dc2626" stroke="#7f1d1d" stroke-width=".8"/><rect x="10.7" y="9.4" width="2.6" height="12.2" fill="#fde68a"/><path d="M12 9.4C9.6 9.4 7.4 8 7.4 5.9 7.4 4.2 8.8 3 10.3 3c1.8 0 1.7 3.4 1.7 6.4Zm0 0c2.4 0 4.6-1.4 4.6-3.5C16.6 4.2 15.2 3 13.7 3 11.9 3 12 6.4 12 9.4Z" fill="#fbbf24" stroke="#92400e" stroke-width=".8"/></svg>`;
+  const coin = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0;filter:drop-shadow(0 1px 3px rgba(217,119,6,.65))"><defs><radialGradient id="${id}" cx="35%" cy="30%" r="80%"><stop offset="0%" stop-color="#fef3c7"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="80%" stop-color="#d97706"/><stop offset="100%" stop-color="#92400e"/></radialGradient></defs><circle cx="12" cy="12" r="10" fill="url(#${id})" stroke="#92400e" stroke-width="1.2"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="#fff7d6" opacity=".85"/><path d="m12 6.4 1.7 3.6 3.9.5-2.9 2.7.8 3.9L12 15.2l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5L12 6.4Z" fill="#fffbeb" stroke="#b45309" stroke-width=".7" stroke-linejoin="round"/></svg>`;
+  if (kind === 'heartcoin') return `<span style="display:flex;align-items:center;flex-shrink:0">${valueIcon('heart',size)}<span style="margin-inline-start:${-size*0.32}px">${coin}</span></span>`;
+  return coin;
+}
+function avatarInner(u) {
+  const name = u?.name || '؟';
+  const img = u?.avatar ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  return `${esc(name[0] || 'ن')}${img}<span class="shine-sweep" style="position:absolute;top:0;bottom:0;width:33%;background:linear-gradient(to left,transparent,rgba(255,255,255,.3),transparent)"></span>`;
+}
+const avatarBg = (u, d) => d && d.c1
+  ? `radial-gradient(circle at 32% 26%, ${d.c1}, ${d.c2} 62%, #12081f 115%)`
+  : `radial-gradient(circle at 32% 26%, hsl(${hueOf(u?.name)} 85% 72%), hsl(${hueOf(u?.name)} 72% 42%) 58%, hsl(${hueOf(u?.name)} 80% 20%) 115%)`;
+
+/* framed avatar: avatar under artwork, clipped to measured circle */
+function frameHTML(u, d, w) {
+  const fit = d.fit || {x:50,y:50,d:54};
+  const hero = d.kind === 'hero';
+  return `<div class="framewrap" style="width:${w}px">
+    <span class="avatar" style="left:${fit.x}%;top:${fit.y}%;width:${fit.d}%;font-size:${Math.round(fit.d*0.44)}cqw;background:${avatarBg(u,d)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),inset 0 -16px 28px rgba(0,0,0,.5),0 0 ${Math.round(w*0.2)}px ${d.c2}88;text-shadow:0 2px 12px rgba(0,0,0,.55)${hero?';-webkit-mask-image:radial-gradient(circle,black 88%,transparent 100%);mask-image:radial-gradient(circle,black 88%,transparent 100%)':''}">${avatarInner(u)}</span>
+    <img class="frame" src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 0 ${Math.max(6,w*0.07)}px ${d.c2}99) drop-shadow(0 4px 10px rgba(0,0,0,.55))${hero?';transform:scale(1.18);mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%);mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%)':''}">
   </div>`;
 }
-function boardList() {
-  const list = !S ? [] : type === 'gifts' ? S.topGifters : type === 'shares' ? S.topSharers : S.topLikers;
-  const title = type === 'gifts' ? 'أقوى الداعمين' : type === 'shares' ? 'أقوى المشاركين' : 'أقوى المعجبين';
-  if (!list.length) return `<div class="rows" style="width:${size}px"><div style="font-size:26px;font-weight:900;text-shadow:0 2px 10px #000">👑 ${title}</div><div style="text-shadow:0 2px 8px #000;opacity:.85">بانتظار أول تفاعل…</div></div>`;
-  const max = list[0].value;
-  return `<div class="rows" style="width:${size}px"><div style="font-size:26px;font-weight:900;text-shadow:0 2px 10px #000">👑 ${title}</div>` +
-    list.slice(0, 10).map((u, i) => plateHTML(u, i + 1, max, size - 28)).join('') + '</div>';
-}
-function frameHTML(u, w) {
-  const f = FRAMES[design] || FRAMES.crown;
-  const d = w * f[3] / 100;
-  return `<div class="framewrap" style="width:${w}px;height:${w}px">
-    <img class="avatar" src="${esc(avatarOf(u))}" style="left:${f[1]}%;top:${f[2]}%;width:${d}px;height:${d}px;transform:translate(-50%,-50%)" alt="">
-    <img class="frame" src="/assets/${f[0]}" alt=""></div>`;
+
+/* banner / fill plate row: mirrored for RTL exactly like site StripPlate */
+function plateHTML(u, rank, d, opts) {
+  opts = opts || {};
+  const aspect = d.aspect || 4;
+  const isFill = d.kind === 'fill';
+  const circle = isFill ? {x:13.6,y:50,d:70} : (d.circle || {x:13,y:51,d:74});
+  const circleX = 100 - circle.x; /* mirror: circle on right (RTL start) */
+  const radiusW = (circle.d / aspect) / 2;
+  const inset = (d.inset ?? 6) + 1.5;
+  const name = u?.name || '—';
+  const fillPct = opts.fillPct ?? 0;
+  const fill = isFill ? `<span style="position:absolute;left:20%;top:20%;width:66%;height:60%;border-radius:999px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(15,23,42,.45));box-shadow:inset 0 2px 8px rgba(0,0,0,.45)">
+      <span style="position:relative;display:block;height:100%;width:${fillPct}%;border-radius:999px;background:linear-gradient(180deg,${d.c1} 0%,${d.accent} 42%,${d.c2} 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -6px 12px rgba(0,0,0,.35),0 0 18px ${d.accent}99;transition:width .95s cubic-bezier(.22,.9,.28,1)">
+      <span style="position:absolute;left:0;right:0;top:0;height:46%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent)"></span></span></span>` : '';
+  const sparkles = isFill ? '' : [[30,26],[52,68],[68,30],[84,62]].map(([x,y],i)=>
+    `<svg class="sparkle" width="13" height="13" viewBox="0 0 24 24" style="left:${100-x}%;top:${y}%;animation-delay:${i*0.55}s;filter:drop-shadow(0 0 6px ${d.accent})"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z" fill="#fff"/></svg>`).join('');
+  const avatarW = isFill ? 19.2 : circle.d / aspect;
+  const rankLeft = isFill ? circleX - 6.2 : circleX - radiusW * 0.74;
+  const rankTop = isFill ? 16 : circle.y + circle.d * 0.4;
+  return `<div class="plate" dir="ltr" style="aspect-ratio:${aspect}">
+    <div class="art">${fill}<img src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 6px 16px rgba(0,0,0,.55)) drop-shadow(0 0 14px ${d.accent}55)"></div>
+    ${sparkles}
+    <span class="avatar" style="left:${circleX}%;top:${circle.y}%;width:${avatarW}%;font-size:${(avatarW*0.44).toFixed(2)}cqw;background:${avatarBg(u,null)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 8px 18px rgba(255,255,255,.28),inset 0 -12px 22px rgba(0,0,0,.5),0 0 16px ${d.accent}88;text-shadow:0 2px 10px rgba(0,0,0,.6)">${avatarInner(u)}</span>
+    <span class="rank num" style="left:${rankLeft}%;top:${rankTop}%;width:clamp(15px,5.4cqw,26px);height:clamp(15px,5.4cqw,26px);font-size:clamp(9px,3cqw,13px);background:${rankBg(rank)};color:${rankFg(rank)};box-shadow:${rank===1?'0 0 18px rgba(232,182,76,.85)':'0 4px 12px rgba(0,0,0,.5)'}">${rank}</span>
+    <div class="txt" dir="rtl" style="left:${isFill?15:inset}%;right:${isFill?27:(100-circleX+radiusW+2.5)}%">
+      <span class="name" style="font-size:clamp(10px,4cqw,20px)">${esc(name)}</span>
+      ${opts.showValue === false ? '' : `<span class="valpill" style="font-size:clamp(9px,3.3cqw,16px)">${valueIcon(opts.valueKind||'coin',15)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`}
+    </div>
+  </div>`;
 }
 
-/* ---- latest (periodic fade) ---- */
-const LATEST = [
-  ['like', 'آخر لايك', '#e63950', '❤️'], ['follow', 'آخر متابعة', '#22b8e6', '➕'],
-  ['gift', 'آخر هدية', '#e8b64c', '🎁'], ['share', 'آخر مشاركة', '#8b5cf6', '↗️'],
-];
-let latestIdx = 0, latestVisible = true;
-setInterval(() => { latestVisible = !latestVisible; if (latestVisible) latestIdx = (latestIdx + 1) % LATEST.length; if (mode === 'latest') render(); }, 5000);
-function latestHTML() {
-  const [key, label, color, icon] = LATEST[latestIdx];
-  const u = S?.latest?.[key];
-  const sub = key === 'gift' && u ? `${esc(u.giftName || 'هدية')} × ${u.count || 1}` : label;
-  return `<div class="latest-card ${latestVisible ? '' : 'hidden'}">
-    ${frameHTML(u || { name: '—' }, Math.min(size, innerHeight * 0.55))}
-    <div class="evbadge" style="background:${color}">${icon} ${label}</div>
-    <div class="bigname">${esc(u?.name || 'بانتظار التفاعل')}</div>
-    <div style="font-size:22px;text-shadow:0 2px 8px #000">${sub}</div></div>`;
+/* winged banner (latest): avatar inside coloured plate, right end */
+function wingHTML(u, d, badge, desc, w) {
+  return `<div class="plate" style="width:${w}px;aspect-ratio:${d.aspect||2.8}">
+    <img src="/assets/${d.art}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 14px ${d.glow}66) drop-shadow(0 6px 14px rgba(0,0,0,.5))">
+    <span class="avatar" style="right:22.1%;left:auto;top:55%;width:11.8%;transform:translateY(-50%);font-size:5cqw;background:radial-gradient(circle at 32% 26%,#7c3aed,#312e81 62%,#12081f 115%);box-shadow:0 0 0 .32cqw #f5c451,0 0 0 .55cqw rgba(120,72,0,.85),inset 0 -16px 28px rgba(0,0,0,.5),0 0 14px ${d.glow}88;text-shadow:0 2px 12px rgba(0,0,0,.55)">${avatarInner(u)}</span>
+    <div style="position:absolute;left:15%;right:36%;top:26%;bottom:16%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.7cqw">
+      ${badge||''}
+      <p style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15;font-size:5.6cqw;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">${esc(u?.name||'—')}</p>
+      ${desc?`<p style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:2.5cqw;font-weight:700;color:rgba(255,255,255,.82);text-shadow:0 1px 10px #000">${esc(desc)}</p>`:''}
+    </div>
+  </div>`;
 }
 
-/* ---- goal (heart-me fill) ---- */
+/* ---- fade cycle (boards) ---- */
+const fadeOn = q.get('fade') !== '0';
+const fadeInterval = [3,5,10].includes(+q.get('interval')) ? +q.get('interval') : 5;
+const FADE_DIRS = { 'ltr':{x:64,y:0,reverse:false}, 'rtl':{x:-64,y:0,reverse:true},
+  'ttb':{x:0,y:48,reverse:false}, 'btt':{x:0,y:-48,reverse:true}, 'none':{x:0,y:0,reverse:false} };
+const fadeVec = FADE_DIRS[q.get('direction')] || FADE_DIRS.ltr;
+function fadeStyle(order) {
+  if (!fadeOn) return '';
+  /* negative delay from page epoch: re-renders never restart the wave */
+  const elapsed = (performance.now() - T0) / 1000;
+  const delay = order * 0.22 - (elapsed % fadeInterval);
+  return `--fx:${fadeVec.x}px;--fy:${fadeVec.y}px;animation:boardFadeCycle ${fadeInterval}s ease-in-out ${delay.toFixed(3)}s infinite both;`;
+}
+const fadeOrder = (vPos, hLocal, hGroup, hBase, total) => fadeVec.x !== 0
+  ? (fadeVec.reverse ? hBase + (hGroup - 1 - hLocal) : hBase + hLocal)
+  : (fadeVec.reverse ? total - 1 - Math.min(vPos, total - 1) : vPos);
+
+/* ---- boards ---- */
+const boardType = ['likes','gifts','shares','support','likesgifts'].includes(q.get('type')) ? q.get('type') : 'likes';
+const VALUE_KIND = { likes:'heart', gifts:'gift', shares:'share', support:'coin', likesgifts:'heartcoin' };
+const boardDesign = designOf(q.get('design')) ||
+  (boardType === 'likes' ? DESIGNS['banner2-royalgold'] : boardType === 'shares' ? DESIGNS['anim-boy-blue'] : DESIGNS['banner2-royalgold']);
+const boardShape = q.get('shape') === 'list' ? 'list' : 'podium';
+const places = Math.min(10, Math.max(1, +q.get('places') || 7));
+const boardSize = Math.max(280, Math.min(1400, +q.get('size') || Math.min(innerWidth, 720)));
+
+function boardRows() {
+  if (!S) return [];
+  const list = boardType === 'gifts' || boardType === 'support' ? S.topGifters
+    : boardType === 'shares' ? S.topSharers
+    : boardType === 'likesgifts' ? mergeLikesGifts() : S.topLikers;
+  return (list || []).slice(0, places);
+}
+function mergeLikesGifts() {
+  const map = {};
+  for (const u of [...(S.topLikers||[]), ...(S.topGifters||[])]) {
+    const k = (u.username || u.name || '').toLowerCase();
+    if (!map[k]) map[k] = { ...u, value: 0 };
+    map[k].value += u.value || 0;
+    if (u.avatar) map[k].avatar = u.avatar;
+  }
+  return Object.values(map).sort((a,b)=>b.value-a.value);
+}
+function valueLine(u, big) {
+  return `<span style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;color:#ffd97a;font-size:${big?18:16}px;text-shadow:0 2px 10px rgba(0,0,0,.8)">${valueIcon(VALUE_KIND[boardType], big?24:21)}<span class="num" data-val="${u?.value??0}">${fmt(u?.value??0)}</span></span>`;
+}
+function namePlate(u, rank, d) {
+  const big = rank === 1;
+  const clip = 'polygon(6% 0,94% 0,100% 78%,88% 100%,56% 100%,50% 88%,44% 100%,12% 100%,0 78%)';
+  return `<div class="nameplate" style="max-width:${big?196:172}px">
+    <div style="position:absolute;inset:0;clip-path:${clip};background:linear-gradient(160deg,${d.accent},${d.c2} 45%,${d.accent} 90%);filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))"></div>
+    <div style="position:relative;margin:2px;padding:10px 8px 14px;clip-path:${clip};background:linear-gradient(170deg,${d.c2}59,rgba(8,6,18,.94) 46%,rgba(8,6,18,.97))">
+      <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${big?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u?.name||'—')}</p>
+      <div style="margin-top:2px">${valueLine(u,big)}</div>
+    </div></div>`;
+}
+const rankBadgeHTML = (rank,big) => `<span class="rankbadge num" style="width:${big?38:32}px;height:${big?38:32}px;font-size:${big?17:15}px;background:${rankBg(rank)};color:${rankFg(rank)};box-shadow:${rank===1?'0 0 18px rgba(232,182,76,.85)':'0 4px 12px rgba(0,0,0,.5)'}">${rank}</span>`;
+
+function boardsHTML() {
+  const rows = boardRows();
+  const d = boardDesign;
+  const isPlate = d.kind === 'banner' || d.kind === 'fill';
+  const max = Math.max(1, ...rows.map(r=>r.value||0));
+  const fillPct = u => u && u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0;
+  const plate = (u,rank,showValue) => plateHTML(u,rank,d,{valueKind:VALUE_KIND[boardType],fillPct:fillPct(u),showValue});
+  const wrap = inner => `<div style="width:${boardSize}px;max-width:100vw;margin:0 auto;padding:14px;position:relative">${inner}</div>`;
+  if (!rows.length) return wrap(''); /* transparent until first interaction */
+  const total = rows.length;
+  if (boardShape === 'list') {
+    if (isPlate) return wrap(rows.map((u,i)=>
+      `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}margin-bottom:8px">${plate(u,i+1,true)}</div>`).join(''));
+    return wrap(rows.map((u,i)=>{ const rank=i+1;
+      return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;margin-inline-start:${Math.min(i,6)*9}px;background:linear-gradient(90deg,${d.c2}${rank===1?'4d':'2b'},rgba(8,6,18,.68) 68%);border:1px solid ${d.accent}${rank===1?'66':'33'}">
+        ${rankBadgeHTML(rank,rank===1)}
+        <span style="width:${rank===1?62:50}px;flex-shrink:0">${frameHTML(u,d,rank===1?62:50)}</span>
+        <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${rank===1?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
+        ${valueLine(u,rank===1)}</div>`; }).join(''));
+  }
+  /* podium 2-1-3 */
+  const top = rows.slice(0,3), rest = rows.slice(3);
+  const order = [1,0,2].filter(i=>i<top.length);
+  let podium;
+  if (isPlate) {
+    const step = rank => `background:${rank===1?'linear-gradient(180deg,#fde68a,#d97706)':rank===2?'linear-gradient(180deg,#f1f5f9,#94a3b8)':'linear-gradient(180deg,#fdba74,#b45309)'};box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 8px 20px rgba(0,0,0,.45)`;
+    podium = `<div dir="ltr" style="display:grid;grid-template-columns:1fr 1.38fr 1fr;gap:12px;align-items:start">` +
+      order.map((i,pos)=>{ const rank=i+1, big=rank===1;
+        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,pos,top.length,0,total))}grid-column:${big?2:rank===2?1:3};${big?'':'margin-top:36px'};display:flex;flex-direction:column;align-items:center;min-width:0">
+          <div style="width:100%">${plate(top[i],rank,false)}</div>
+          <div style="margin-top:4px">${valueLine(top[i],big)}</div>
+          <div class="num" style="margin-top:6px;width:72%;height:${big?44:32}px;display:grid;place-items:center;border-radius:8px 8px 0 0;font-weight:900;color:#2a1a05;font-size:${big?16:14}px;${step(rank)}">${rank}</div>
+        </div>`; }).join('') + `</div>` +
+      (rest.length ? `<div style="margin-top:12px">` + rest.map((u,i)=>{ const rank=i+4;
+        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i+3,0,1,3,total))}margin:0 auto 8px;width:min(420px,${88-i*3}%)">${plate(u,rank,true)}</div>`; }).join('') + `</div>` : '');
+  } else {
+    podium = `<div dir="ltr" style="display:flex;align-items:flex-start;justify-content:center;gap:12px">` +
+      order.map((i,pos)=>{ const rank=i+1, big=rank===1, w=big?196:158;
+        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,pos,top.length,0,total))}flex:${big?'1.28':'1'} 1 0%;max-width:${big?240:200}px;${big?'':'margin-top:34px'};display:flex;flex-direction:column;align-items:center;min-width:0">
+          ${frameHTML(top[i],d,w)}
+          <span style="margin-top:-20px">${rankBadgeHTML(rank,big)}</span>
+          <div style="margin-top:6px;width:100%;display:flex;justify-content:center">${namePlate(top[i],rank,d)}</div>
+        </div>`; }).join('') + `</div>` +
+      (rest.length ? `<div style="margin:16px auto 0;max-width:448px">` + rest.map((u,i)=>{ const rank=i+4;
+        return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i+3,0,1,3,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;background:linear-gradient(90deg,${d.c2}30,rgba(8,6,18,.72) 65%);border:1px solid ${d.accent}3d">
+          ${rankBadgeHTML(rank)}<span style="width:44px;flex-shrink:0">${frameHTML(u,d,44)}</span>
+          <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
+          ${valueLine(u)}</div>`; }).join('') + `</div>` : '');
+  }
+  return wrap(podium);
+}
+
+/* ---- latest interactions: rotating recent people, appear/disappear ---- */
+const LATEST_TYPES = {
+  like:      { label:'آخر لايك',    color:'#e63950', desc:'أعجب بالبث',       design:'user-banner-blue' },
+  follow:    { label:'آخر متابعة',  color:'#22b8e6', desc:'تابعك الآن',       design:'anim-girl-crown' },
+  gift:      { label:'آخر هدية',    color:'#e8b64c', desc:'أرسل هدية',        design:'user-crown-wings' },
+  share:     { label:'آخر مشاركة',  color:'#8b5cf6', desc:'شارك البث',        design:'anim-boy-blue' },
+  comment:   { label:'آخر تعليق',   color:'#38bdf8', desc:'علّق على البث',    design:'user-banner-purple' },
+  subscribe: { label:'آخر مشترك',   color:'#f59e0b', desc:'اشترك بالمجتمع',   design:'user-ruby-flame' },
+  viewer:    { label:'آخر مشاهد',   color:'#34d399', desc:'دخل البث',         design:'user-banner-red' },
+};
+const latestTypeParam = LATEST_TYPES[q.get('type')] ? q.get('type') : null;
+const cycleOn = q.get('cycle') !== '0';
+const latestInterval = [5,10,15,30].includes(+q.get('interval')) ? +q.get('interval')
+  : (latestTypeParam === 'like' ? 5 : 10);
+let latestVisibleSec = [3,4,5,10].includes(+q.get('visible')) ? +q.get('visible')
+  : (latestTypeParam === 'like' ? 3 : 4);
+if (latestVisibleSec >= latestInterval) latestVisibleSec = Math.max(2, latestInterval - 2);
+const latestSize = Math.max(280, Math.min(1200, +q.get('size') || Math.min(innerWidth - 24, 640)));
+
+function recentQueue(key) {
+  const list = (S?.recent?.[key] || []).filter(p=>p?.name);
+  if (list.length) return list;
+  const latest = S?.latest?.[key];
+  return latest?.name ? [latest] : [];
+}
+let latestPhase = 'hidden', latestKey = null, latestPersonKey = null, latestTimers = [];
+const personKey = p => String(p?.username || p?.name || '').toLowerCase();
+function latestCardHTML() {
+  const key = latestKey; if (!key) return '';
+  const t = LATEST_TYPES[key];
+  const queue = recentQueue(key);
+  const person = queue.find(p=>personKey(p)===latestPersonKey) || queue[0];
+  if (!person) return '';
+  const d = designOf(q.get('design')) || DESIGNS[t.design];
+  const desc = key === 'gift' && person.giftName ? `${person.giftName} ×${person.count||1}`
+    : key === 'comment' && person.text ? person.text : t.desc;
+  const badge = `<span class="evbadge" style="background:${t.color};box-shadow:0 0 24px ${t.color}">${t.label}</span>`;
+  let card;
+  if (d.kind === 'wing') {
+    card = wingHTML(person, d, badge, desc, latestSize);
+  } else {
+    const w = Math.min(latestSize * 0.42, innerHeight * 0.55, 300);
+    card = `<div style="display:flex;align-items:center;gap:16px;padding:12px 16px">
+      ${frameHTML(person, d, w)}
+      <div style="min-width:0">
+        ${badge}
+        <p style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:34px;font-weight:900;color:#fff;line-height:1.15;text-shadow:0 2px 10px #000,0 0 24px rgba(0,0,0,.6)">${esc(person.name)}</p>
+        <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:#c7c7e8;text-shadow:0 1px 10px #000">${esc(desc)}</p>
+      </div></div>`;
+  }
+  return `<div class="latest-wrap"><div class="${latestPhase==='out'?'cycle-fade-out':'cycle-fade-in'}">${card}</div></div>`;
+}
+function renderLatest() { root.innerHTML = latestPhase === 'hidden' ? '' : latestCardHTML(); }
+function latestTick(first) {
+  const keys = latestTypeParam ? [latestTypeParam]
+    : Object.keys(LATEST_TYPES).filter(k=>recentQueue(k).length);
+  if (!keys.length) { latestPhase='hidden'; renderLatest(); return; }
+  if (!first || !latestKey || !keys.includes(latestKey)) {
+    const i = latestKey ? keys.indexOf(latestKey) : -1;
+    latestKey = keys[(i+1) % keys.length];
+    const queue = recentQueue(latestKey);
+    const pi = queue.findIndex(p=>personKey(p)===latestPersonKey);
+    latestPersonKey = personKey(queue[(pi+1) % queue.length] || queue[0]);
+  }
+  latestPhase = 'in'; renderLatest();
+  if (!cycleOn) return;
+  latestTimers.push(setTimeout(()=>{ latestPhase='out'; renderLatest();
+    latestTimers.push(setTimeout(()=>{ latestPhase='hidden'; renderLatest(); }, 540));
+  }, latestVisibleSec*1000));
+  latestTimers.push(setTimeout(()=>latestTick(false), latestInterval*1000));
+}
+let latestStarted = false;
+function startLatest() {
+  if (latestStarted) return; latestStarted = true;
+  latestTick(true);
+  /* if queue was empty at load, keep checking until first interaction */
+  const iv = setInterval(()=>{
+    if (latestPhase==='hidden' && !latestTimers.length) latestTick(true);
+    if (latestPhase!=='hidden') clearInterval(iv);
+  }, 2000);
+}
+
+/* ---- goal / comments / alerts / scene ---- */
+const target = Math.max(1, +q.get('target') || 100);
 function goalHTML() {
   const kind = q.get('kind') || 'heartme';
   const cur = S ? (S.goals[kind] ?? 0) : 0;
-  const pct = Math.min(100, Math.round(cur / target * 100));
-  const title = kind === 'likes' ? 'هدف الإعجابات' : kind === 'follows' ? 'هدف المتابعة' : kind === 'gifts' ? 'هدف الهدايا' : 'هدف هدية أحبني';
-  const h = Math.min(size, innerHeight * 0.6);
+  const pct = Math.min(100, Math.round(cur/target*100));
+  const title = kind==='likes'?'هدف الإعجابات':kind==='follows'?'هدف المتابعة':kind==='gifts'?'هدف الهدايا':'هدف هدية أحبني';
+  const h = Math.min(420, innerHeight*0.6);
   return `<div class="goalwrap"><div class="goaltitle">${title}</div>
   <svg width="${h}" height="${h}" viewBox="0 0 100 100">
-    <defs><clipPath id="hc"><path d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 18 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88Z"/></clipPath></defs>
+    <defs><clipPath id="hc"><path d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 18 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88Z"/></clipPath>
+    <linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c9184a"/><stop offset="1" stop-color="#ff758f"/></linearGradient></defs>
     <path d="M50 88 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 18 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 88Z" fill="rgba(255,255,255,.14)" stroke="#ff5264" stroke-width="2"/>
-    <g clip-path="url(#hc)"><rect x="0" y="${100 - pct}" width="100" height="${pct}" fill="url(#hg)"/></g>
-    <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c9184a"/><stop offset="1" stop-color="#ff758f"/></linearGradient></defs>
+    <g clip-path="url(#hc)"><rect x="0" y="${100-pct}" width="100" height="${pct}" fill="url(#hg)" style="transition:all .8s ease"/></g>
     <circle cx="38" cy="38" r="4" fill="#fff"/><circle cx="62" cy="38" r="4" fill="#fff"/>
     <circle cx="38" cy="38" r="2" fill="#201503"/><circle cx="62" cy="38" r="2" fill="#201503"/>
     <path d="M42 52 Q50 58 58 52" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
   </svg>
-  <div class="goalcount">${fmt(cur)} / ${fmt(target)} · ${pct}%</div></div>`;
+  <div class="goalcount"><span class="num">${fmt(cur)} / ${fmt(target)}</span> · <span class="num">${pct}%</span></div></div>`;
 }
-
 function commentsHTML() {
   const list = (S?.comments || []).slice(-8);
-  return `<div style="padding:10px;width:${size}px">` + (list.length ? list.map(c =>
-    `<div class="comment"><img src="${esc(avatarOf(c))}" alt=""><div><div class="who">${esc(c.name)}</div><div>${esc(c.text)}</div></div></div>`).join('')
-    : '<div class="comment"><div>بانتظار التعليقات…</div></div>') + '</div>';
+  if (!list.length) return '';
+  return `<div style="padding:10px;width:${Math.min(innerWidth,640)}px">` + list.map(c=>
+    `<div class="comment">${c.avatar?`<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><div class="who">${esc(c.name)}</div><div>${esc(c.text)}</div></div></div>`).join('') + '</div>';
 }
-
-/* ---- alerts queue ---- */
 const alertQueue = []; let alertBusy = false;
-function showAlert(ev) {
-  alertQueue.push(ev);
-  if (!alertBusy) nextAlert();
-}
-function nextAlert() {
+function showAlert(ev){ alertQueue.push(ev); if(!alertBusy) nextAlert(); }
+function nextAlert(){
   const ev = alertQueue.shift();
-  if (!ev) { alertBusy = false; if (mode === 'alerts') root.innerHTML = ''; return; }
+  if(!ev){ alertBusy=false; if(mode==='alerts') root.innerHTML=''; return; }
   alertBusy = true;
-  const msg = ev.type === 'gift' ? `${esc(ev.user.name)} أرسل ${esc(ev.giftName || 'هدية')} × ${ev.count || 1} 🎁`
-    : ev.type === 'follow' ? `${esc(ev.user.name)} تابعك الآن ➕`
-    : ev.type === 'subscribe' ? `${esc(ev.user.name)} اشترك بالمجتمع 👑`
-    : `${esc(ev.user.name)} شارك البث ↗️`;
-  root.innerHTML = `<div class="alert">${frameHTML(ev.user, Math.min(size, innerHeight * 0.5))}<div class="msg">${msg}</div></div>`;
-  if (q.get('sound') === '1') { try { new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU' ).play().catch(() => {}); } catch (_) {} }
-  setTimeout(nextAlert, 4500);
+  const screen = q.get('screen');
+  const msg = ev.message || (ev.type==='gift' ? `${ev.user?.name||''} أرسل ${ev.giftName||'هدية'} × ${ev.count||1}`
+    : ev.type==='follow' ? `${ev.user?.name||''} تابعك الآن`
+    : ev.type==='subscribe' ? `${ev.user?.name||''} اشترك بالمجتمع`
+    : `${ev.user?.name||''} شارك البث`);
+  const media = ev.mediaUrl
+    ? (/\.(mp4|webm|mov)(\?|$)/i.test(ev.mediaUrl)
+      ? `<video src="${esc(ev.mediaUrl)}" autoplay ${ev.sound===false?'muted':''} playsinline style="max-width:80vw;max-height:60vh"></video>`
+      : `<img src="${esc(ev.mediaUrl)}" alt="" style="max-width:80vw;max-height:60vh">`)
+    : frameHTML(ev.user||{name:'؟'}, DESIGNS['user-crown-wings'], Math.min(300, innerHeight*0.5));
+  root.innerHTML = `<div class="alert cycle-fade-in">${media}<div class="msg">${esc(msg)}</div></div>`;
+  setTimeout(nextAlert, Math.max(1500, (ev.duration||4.5)*1000));
 }
 
-function render() {
-  if (mode === 'boards') root.innerHTML = boardList();
-  else if (mode === 'latest') root.innerHTML = latestHTML();
-  else if (mode === 'goal') root.innerHTML = goalHTML();
-  else if (mode === 'comments') root.innerHTML = commentsHTML();
-  else if (mode === 'scene') {
-    root.innerHTML = `<div class="scene"><div>${boardList()}</div><div>${latestHTML()}</div><div>${goalHTML()}</div><div>${commentsHTML()}</div></div>`;
-  } else if (mode === 'alerts') { /* driven by events */ }
-  else root.innerHTML = boardList();
+function render(){
+  if (mode==='boards') root.innerHTML = boardsHTML();
+  else if (mode==='latest') { if (latestPhase!=='hidden') renderLatest(); }
+  else if (mode==='goal') root.innerHTML = goalHTML();
+  else if (mode==='comments') root.innerHTML = commentsHTML();
+  else if (mode==='scene') root.innerHTML = `<div class="scene"><div>${boardsHTML()}</div><div>${latestCardHTML()}</div><div>${goalHTML()}</div><div>${commentsHTML()}</div></div>`;
+  else if (mode==='alerts') { /* event driven */ }
+  else root.innerHTML = boardsHTML();
 }
 render();
+if (mode==='latest') startLatest();
 
-function connectWS() {
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onmessage = (m) => {
-    try {
-      const d = JSON.parse(m.data);
-      if (d.type === 'state') { S = d.state; if (mode !== 'alerts') render(); }
-      if (d.type === 'event' && mode === 'alerts' && ['gift', 'follow', 'subscribe', 'share'].includes(d.event.type)) showAlert(d.event);
-    } catch (_) {}
-  };
-  ws.onclose = () => setTimeout(connectWS, 2000);
-  ws.onerror = () => { try { ws.close(); } catch (_) {} };
+function connectWS(){
+  const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onmessage = m => { try {
+    const d = JSON.parse(m.data);
+    if (d.type==='state'){ S=d.state; render(); if(mode==='latest'&&latestPhase==='hidden'&&!latestTimers.length) latestTick(true); }
+    if (d.type==='event' && mode==='alerts' && ['gift','follow','subscribe','share','alert'].includes(d.event.type)) showAlert(d.event);
+    if (d.type==='test' && mode==='alerts') showAlert(d.event||{type:'gift',user:{name:'تجربة'},giftName:'Rose',count:1});
+  } catch(_){} };
+  ws.onclose = ()=>setTimeout(connectWS,2000);
+  ws.onerror = ()=>{ try{ws.close();}catch(_){} };
 }
 connectWS();
+/* polling fallback if WS blocked in some browser sources */
+setInterval(async ()=>{ try{ const r=await fetch('/api/state'); const d=await r.json(); if(d.state){ S=d.state; render(); } }catch(_){} }, 5000);
