@@ -18,13 +18,14 @@ app.use((req, res, next) => { // CORS so the designed preview UI can drive this 
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
-/* Design assets ship as base64 text (.webp.b64) so the repo stays text-only;
-   decode on the fly with an in-memory cache. */
+/* Design assets ship as base64 text (.webp.b64 / .png.b64) so the repo
+   stays text-only; decode on the fly with an in-memory cache. The exact
+   preview frontend (nova-stream-export) is served from public/. */
 const fs = require('fs');
 const assetCache = new Map();
 app.get('/assets/:name', (req, res, next) => {
   const name = path.basename(req.params.name);
-  if (!name.endsWith('.webp')) return next();
+  if (!name.endsWith('.webp') && !name.endsWith('.png')) return next();
   if (!assetCache.has(name)) {
     try {
       const dir = path.join(__dirname, 'public', 'assets');
@@ -38,9 +39,15 @@ app.get('/assets/:name', (req, res, next) => {
       assetCache.set(name, Buffer.from(b64, 'base64'));
     } catch { return next(); }
   }
-  res.type('image/webp').set('Cache-Control', 'public, max-age=86400').send(assetCache.get(name));
+  res.type(name.endsWith('.png') ? 'image/png' : 'image/webp')
+    .set('Cache-Control', 'public, max-age=86400').send(assetCache.get(name));
 });
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: '1h',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('index.html')) res.set('Cache-Control', 'no-cache');
+  },
+}));
 
 /* ---------------- state ---------------- */
 function freshState() {
