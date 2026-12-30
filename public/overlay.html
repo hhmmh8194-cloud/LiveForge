@@ -14,6 +14,28 @@ html,body{background:transparent!important;margin:0;padding:0;overflow:hidden;fo
 @keyframes cycleFadeOut{0%{opacity:1;transform:translateY(0) scale(1);filter:blur(0) brightness(1)}100%{opacity:0;transform:translateY(12px) scale(.96);filter:blur(6px) brightness(1.25)}}
 .cycle-fade-in{animation:cycleFadeIn .6s cubic-bezier(.22,.61,.36,1) both;will-change:opacity,transform,filter}
 .cycle-fade-out{animation:cycleFadeOut .5s cubic-bezier(.55,.06,.68,.19) both;will-change:opacity,transform,filter}
+/* latest entry anims (site LatestCfg.anim parity) */
+@keyframes animPop{0%{opacity:0;transform:scale(.82)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes animSlideRight{0%{opacity:0;transform:translateX(56px)}100%{opacity:1;transform:translateX(0)}}
+@keyframes animSlideUp{0%{opacity:0;transform:translateY(44px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes animFade{0%{opacity:0}100%{opacity:1}}
+@keyframes animFlip{0%{opacity:0;transform:perspective(700px) rotateX(72deg)}100%{opacity:1;transform:perspective(700px) rotateX(0)}}
+@keyframes animZoom{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:scale(1)}}
+.anim-pop{animation:animPop .5s cubic-bezier(.2,1.4,.4,1) both}
+.anim-slide-right{animation:animSlideRight .5s cubic-bezier(.22,.61,.36,1) both}
+.anim-slide-up{animation:animSlideUp .5s cubic-bezier(.22,.61,.36,1) both}
+.anim-fade{animation:animFade .5s ease both}
+.anim-flip{animation:animFlip .5s cubic-bezier(.22,.61,.36,1) both}
+.anim-zoom{animation:animZoom .5s cubic-bezier(.22,.61,.36,1) both}
+/* Heart Me goal fill (site theme.css parity) */
+@keyframes heartWaveSlide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.heart-wave{animation:heartWaveSlide 2.4s linear infinite}
+@keyframes heartBubbleRise{0%{transform:translateY(0) scale(.7);opacity:0}25%{opacity:.85}100%{transform:translateY(-34px) scale(1.1);opacity:0}}
+@keyframes heartCelebrate{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.heart-celebrate{animation:heartCelebrate 1s ease-in-out infinite}
+@keyframes heartBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+.heart-bob{animation:heartBob 3.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.cycle-fade-in,.cycle-fade-out,.anim-pop,.anim-slide-right,.anim-slide-up,.anim-fade,.anim-flip,.anim-zoom,.heart-wave,.heart-celebrate,.heart-bob,.shine-sweep,.sparkle{animation:none}}
 @keyframes shineSweep{0%{transform:translateX(-140%) skewX(-18deg)}55%,100%{transform:translateX(420%) skewX(-18deg)}}
 .shine-sweep{animation:shineSweep 3.6s ease-in-out infinite}
 @keyframes sparkleTwinkle{0%,100%{opacity:.25;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(24deg)}}
@@ -39,14 +61,14 @@ html,body{background:transparent!important;margin:0;padding:0;overflow:hidden;fo
 @keyframes cin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .alert{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 .alert .msg{font-size:min(40px,8vw);font-weight:900;text-shadow:0 3px 16px rgba(0,0,0,.9);text-align:center;padding:0 20px}
-.goalwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px}
+.goalwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:6px;overflow:hidden}
 .goaltitle{font-size:min(34px,8vw);font-weight:900;text-shadow:0 3px 14px rgba(0,0,0,.9)}
 .goalcount{font-size:min(30px,7vw);font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.9)}
 .scene{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:100vh}
 .scene>div{position:relative;overflow:hidden}
 .latest-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px}
-.evbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 14px;border-radius:999px;font-weight:900;font-size:15px;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.evbadge{display:inline-flex;align-items:center;gap:6px;padding:.28em .95em;border-radius:999px;font-weight:900;font-size:min(15px,4.2cqw);white-space:nowrap;flex-shrink:0;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 </style></head>
 <body><div id="root"></div>
-<script src="/overlay.js?v=202612292340"></script>
+<script src="/overlay.js?v=202612302030"></script>
 </body></html>
