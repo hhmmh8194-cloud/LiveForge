@@ -631,6 +631,13 @@ app.post('/api/auth/verify', (req, res) => {
    fallback was a public constant — anyone could forge an owner token. */
 function loadAuthSecret() {
   if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  /* Stable across restarts/redeploys: derive from an existing env secret
+     (Render env persists; the disk does not — a file secret was regenerated
+     on every redeploy, logging everyone out). Hash so the raw key is never
+     the signing key itself. */
+  const envSecret = process.env.BREVO_API_KEY || process.env.RESEND_API_KEY
+    || process.env.SMTP_PASS || process.env.ADMIN_TOKEN;
+  if (envSecret) return cryptoM.createHash('sha256').update('nova-stream-auth:' + envSecret).digest('hex');
   const file = path.join(__dirname, '.auth-secret');
   try { const s = fs.readFileSync(file, 'utf8').trim(); if (s.length >= 32) return s; } catch {}
   const s = cryptoM.randomBytes(32).toString('hex');
