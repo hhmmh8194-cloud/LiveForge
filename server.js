@@ -653,12 +653,27 @@ const GALLERY_MAX_ALERT_BYTES = 12 * 1024 * 1024;
 const GALLERY_MAX_TOTAL_BYTES = 48 * 1024 * 1024;
 let galleryBytes = 0;
 try { galleryBytes = Buffer.byteLength(JSON.stringify(gallery)); } catch {}
-app.get('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.set('Cache-Control','private, no-cache'); res.json({ok:true,alerts:gallery}); });
+/* Built-in shared alerts shipped in code/assets: visible+usable by every
+   logged-in user, survive redeploys (ephemeral gallery.json does not).
+   Media is a same-origin asset URL; the frontend fetches it into its
+   local mirror so the normal use/action/overlay flow works unchanged. */
+const BUILTIN_ALERTS = [{
+  id: '2027001', name: 'أليرت رأس السنة 2027',
+  description: 'تاج ذهبي وألعاب نارية — كل عام وأنتم بخير 2027، بخلفية شفافة جاهز للبث.',
+  category: 'شباب', tags: 'رأس السنة 2027 كل عام وأنتم بخير', isVip: false, price: 0,
+  durationSec: 6, mediaUrl: '/assets/alert-newyear-2027.webp',
+  mediaContentType: 'image/webp', mediaFileName: 'alert-newyear-2027.webp',
+  mediaSize: 663596, soundUrl: null, soundFileName: '', hasSound: false,
+  published: true, keyColor: '', usesCount: 0, createdAt: '2026-12-31T00:00:00.000Z',
+}];
+const BUILTIN_IDS = new Set(BUILTIN_ALERTS.map(a => a.id));
+app.get('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.set('Cache-Control','private, no-cache'); res.json({ok:true,alerts:[...BUILTIN_ALERTS, ...gallery.filter(x=>!BUILTIN_IDS.has(String(x.id)))]}); });
 app.post('/api/gallery',(req,res)=>{
   const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false,error:'لصاحب الموقع فقط'});
   const a=req.body&&req.body.alert;
   if(!a||typeof a!=='object'||Array.isArray(a)||a.id==null||!a.name) return res.status(400).json({ok:false});
   a.id=String(a.id).slice(0,120); a.name=String(a.name).slice(0,200);
+  if(BUILTIN_IDS.has(a.id)) return res.status(403).json({ok:false,error:'أليرت مدمج في الموقع لا يُعدَّل من المتجر'});
   let size; try{ size=Buffer.byteLength(JSON.stringify(a)); }catch{ return res.status(400).json({ok:false}); }
   if(size>GALLERY_MAX_ALERT_BYTES) return res.status(413).json({ok:false,error:'الأليرت كبير جداً'});
   const i=gallery.findIndex(x=>String(x.id)===a.id);
@@ -669,7 +684,7 @@ app.post('/api/gallery',(req,res)=>{
   galleryBytes=galleryBytes-oldSize+size;
   saveGallery(); res.json({ok:true,count:gallery.length});
 });
-app.delete('/api/gallery/:id',(req,res)=>{ const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false}); gallery=gallery.filter(x=>String(x.id)!==req.params.id); try{ galleryBytes=Buffer.byteLength(JSON.stringify(gallery)); }catch{} saveGallery(); res.json({ok:true,count:gallery.length}); });
+app.delete('/api/gallery/:id',(req,res)=>{ const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false}); if(BUILTIN_IDS.has(req.params.id)) return res.status(403).json({ok:false,error:'أليرت مدمج في الموقع لا يُحذف من المتجر'}); gallery=gallery.filter(x=>String(x.id)!==req.params.id); try{ galleryBytes=Buffer.byteLength(JSON.stringify(gallery)); }catch{} saveGallery(); res.json({ok:true,count:gallery.length}); });
 app.post('/api/auth/logout', (req, res) => { delete sessions[String(req.headers['x-session'] || '')]; res.json({ ok: true }); });
 
 /* ---- server-side neural TTS: Edge voices via msedge-tts, Google fallback ----
