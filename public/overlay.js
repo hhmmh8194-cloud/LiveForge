@@ -75,22 +75,22 @@ function valueIcon(kind, size) {
   if (kind === 'heartcoin') return `<span style="display:flex;align-items:center;flex-shrink:0">${valueIcon('heart',size)}<span style="margin-inline-start:${-size*0.32}px">${coin}</span></span>`;
   return coin;
 }
-function avatarInner(u) {
+function avatarInner(u, light) {
   const name = u?.name || '؟';
   const img = u?.avatar ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
-  return `${esc(name[0] || 'ن')}${img}<span class="shine-sweep" style="position:absolute;top:0;bottom:0;width:33%;background:linear-gradient(to left,transparent,rgba(255,255,255,.3),transparent)"></span>`;
+  return `${esc(name[0] || 'ن')}${img}${light ? '' : `<span class="shine-sweep" style="position:absolute;top:0;bottom:0;width:33%;background:linear-gradient(to left,transparent,rgba(255,255,255,.3),transparent)"></span>`}`;
 }
 const avatarBg = (u, d) => d && d.c1
   ? `radial-gradient(circle at 32% 26%, ${d.c1}, ${d.c2} 62%, #12081f 115%)`
   : `radial-gradient(circle at 32% 26%, hsl(${hueOf(u?.name)} 85% 72%), hsl(${hueOf(u?.name)} 72% 42%) 58%, hsl(${hueOf(u?.name)} 80% 20%) 115%)`;
 
 /* framed avatar: avatar under artwork, clipped to measured circle */
-function frameHTML(u, d, w) {
+function frameHTML(u, d, w, idx) {
   const fit = d.fit || {x:50,y:50,d:54};
   const hero = d.kind === 'hero';
   return `<div class="framewrap" style="width:${w}px">
-    <span class="avatar" style="left:${fit.x}%;top:${fit.y}%;width:${fit.d}%;font-size:${Math.round(fit.d*0.44)}cqw;background:${avatarBg(u,d)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),inset 0 -16px 28px rgba(0,0,0,.5),0 0 ${Math.round(w*0.2)}px ${d.c2}88;text-shadow:0 2px 12px rgba(0,0,0,.55)${hero?';-webkit-mask-image:radial-gradient(circle,black 88%,transparent 100%);mask-image:radial-gradient(circle,black 88%,transparent 100%)':''}">${avatarInner(u)}</span>
-    <img class="frame" src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 0 ${Math.max(6,w*0.07)}px ${d.c2}99) drop-shadow(0 4px 10px rgba(0,0,0,.55))${hero?';transform:scale(1.18);mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%);mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%)':''}">
+    <span class="avatar" ${idx===undefined?'':`data-avatar="${idx}" data-avatar-bg="frame"`} style="left:${fit.x}%;top:${fit.y}%;width:${fit.d}%;font-size:${Math.round(fit.d*0.44)}cqw;background:${avatarBg(u,d)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),inset 0 -16px 28px rgba(0,0,0,.5),0 0 ${Math.round(w*0.2)}px ${d.c2}88;text-shadow:0 2px 12px rgba(0,0,0,.55)${hero?';-webkit-mask-image:radial-gradient(circle,black 88%,transparent 100%);mask-image:radial-gradient(circle,black 88%,transparent 100%)':''}">${avatarInner(u, idx!==undefined)}</span>
+    <img class="frame" src="/assets/${d.art}" alt="" style="${hero?';transform:scale(1.18);mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%);mask-image:radial-gradient(ellipse 74% 74% at 50% 50%,black 60%,transparent 97%)':''}">
   </div>`;
 }
 
@@ -110,22 +110,22 @@ function plateHTML(u, rank, d, opts) {
       <span data-fill data-idx="${opts.idx ?? 0}" style="position:relative;display:block;height:100%;width:${fillPct}%;border-radius:999px;background:linear-gradient(180deg,${d.c1} 0%,${d.accent} 42%,${d.c2} 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -6px 12px rgba(0,0,0,.35),0 0 18px ${d.accent}99;transition:width .95s cubic-bezier(.22,.9,.28,1)">
       <span style="position:absolute;left:0;right:0;top:0;height:46%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent)"></span></span></span>` : '';
   const sparkles = isFill ? '' : [[30,26],[52,68],[68,30],[84,62]].map(([x,y],i)=>
-    `<svg class="sparkle" width="13" height="13" viewBox="0 0 24 24" style="left:${mirror?100-x:x}%;top:${y}%;animation-delay:${i*0.55}s;filter:drop-shadow(0 0 6px ${d.accent})"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z" fill="#fff"/></svg>`).join('');
+    `<svg class="sparkle" width="13" height="13" viewBox="0 0 24 24" style="left:${mirror?100-x:x}%;top:${y}%;animation-delay:${i*0.55}s"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8L12 3Z" fill="#fff"/></svg>`).join('');
   const avatarW = isFill ? 19.2 : circle.d / aspect;
   const rankLeft = isFill ? circleX + (mirror ? 6.2 : -6.2) : circleX + (mirror ? -1 : 1) * radiusW * 0.74;
   const rankTop = isFill ? 16 : circle.y + circle.d * 0.4;
   const crown = (rank === 1 && opts.showCrown && !d.artCrown)
     ? `<span style="position:absolute;z-index:20;left:${circleX}%;top:${isFill?1:Math.max(0,circle.y-circle.d/2)}%;transform:translate(-50%,-58%);color:#fcd34d;filter:drop-shadow(0 0 10px rgba(232,182,76,.95))"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17 5 8l4.5 4L12 5l2.5 7L19 8l2 9H3Zm0 2.5h18V21H3Z"/></svg></span>` : '';
   return `<div class="plate" dir="ltr" style="aspect-ratio:${aspect}">
-    <div class="art" style="transform:${mirror?'scaleX(-1)':'none'}">${fill}<img src="/assets/${d.art}" alt="" style="filter:drop-shadow(0 6px 16px rgba(0,0,0,.55)) drop-shadow(0 0 14px ${d.accent}55)"></div>
+    <div class="art" style="transform:${mirror?'scaleX(-1)':'none'}">${fill}<img src="/assets/${d.art}" alt=""></div>
     ${crown}
     ${sparkles}
-    <span class="avatar" style="left:${circleX}%;top:${circle.y}%;width:${avatarW}%;font-size:${(avatarW*0.44).toFixed(2)}cqw;background:${avatarBg(u,null)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 8px 18px rgba(255,255,255,.28),inset 0 -12px 22px rgba(0,0,0,.5),0 0 16px ${d.accent}88;text-shadow:0 2px 10px rgba(0,0,0,.6)">${avatarInner(u)}</span>
+    <span class="avatar" data-avatar="${opts.idx ?? 0}" data-avatar-bg="plate" style="left:${circleX}%;top:${circle.y}%;width:${avatarW}%;font-size:${(avatarW*0.44).toFixed(2)}cqw;background:${avatarBg(u,null)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),inset 0 8px 18px rgba(255,255,255,.28),inset 0 -12px 22px rgba(0,0,0,.5),0 0 16px ${d.accent}88;text-shadow:0 2px 10px rgba(0,0,0,.6)">${avatarInner(u,true)}</span>
     <span class="rank num" style="left:${rankLeft}%;top:${rankTop}%;width:clamp(15px,5.4cqw,26px);height:clamp(15px,5.4cqw,26px);font-size:clamp(9px,3cqw,13px);background:${rankBg(rank)};color:${rankFg(rank)};box-shadow:${rank===1?'0 0 18px rgba(232,182,76,.85)':'0 4px 12px rgba(0,0,0,.5)'}">${rank}</span>
     <div class="txt" dir="rtl" style="${mirror
       ? `left:${isFill?15:inset}%;right:${isFill?27:(100-circleX+radiusW+2.5)}%`
       : `left:${isFill?27:(circleX+radiusW+2.5)}%;right:${isFill?15:inset}%`}">
-      <span class="name" style="font-size:clamp(10px,4cqw,20px)">${esc(name)}</span>
+      <span class="name" data-name="${opts.idx ?? 0}" style="font-size:clamp(10px,4cqw,20px)">${esc(name)}</span>
       ${opts.showValue === false ? '' : `<span class="valpill" style="font-size:clamp(9px,3.3cqw,16px)">${valueIcon(opts.valueKind||'coin',15)}<span class="num" data-val="${u?.value??0}" data-idx="${opts.idx ?? 0}">${fmt(u?.value??0)}</span></span>`}
     </div>
   </div>`;
@@ -158,7 +158,7 @@ function fadeStyle(order) {
   if (!fadeOn) return '';
   /* negative delay from page epoch: re-renders never restart the wave */
   const elapsed = (performance.now() - T0) / 1000;
-  const delay = order * 0.22 - (elapsed % fadeInterval);
+  const delay = -(((elapsed - order * 0.22) % fadeInterval) + fadeInterval) % fadeInterval;
   return `--fx:${fadeVec.x}px;--fy:${fadeVec.y}px;animation:boardFadeCycle ${fadeInterval}s ease-in-out ${delay.toFixed(3)}s infinite both;`;
 }
 const fadeOrder = (vPos, hLocal, hGroup, hBase, total) => fadeVec.x !== 0
@@ -219,7 +219,7 @@ function namePlate(u, rank, d) {
   return `<div class="nameplate" style="max-width:${big?196:172}px">
     <div style="position:absolute;inset:0;clip-path:${clip};background:linear-gradient(160deg,${d.accent},${d.c2} 45%,${d.accent} 90%);filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))"></div>
     <div style="position:relative;margin:2px;padding:10px 8px 14px;clip-path:${clip};background:linear-gradient(170deg,${d.c2}59,rgba(8,6,18,.94) 46%,rgba(8,6,18,.97))">
-      <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${big?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u?.name||'')}</p>
+      <p data-name="${rank-1}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${big?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u?.name||'')}</p>
       <div style="margin-top:2px">${valueLine(u,big,rank-1)}</div>
     </div></div>`;
 }
@@ -241,8 +241,8 @@ function boardsHTML() {
     return wrap(rows.map((u,i)=>{ const rank=i+1;
       return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,0,1,i,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;margin-inline-start:${Math.min(i,6)*9}px;flex-direction:${avatarRight?'row':'row-reverse'};background:linear-gradient(90deg,${d.c2}${rank===1?'4d':'2b'},rgba(8,6,18,${boardBgOpacity===null?.68:boardBgOpacity}) 68%);border:1px solid ${d.accent}${rank===1?'66':'33'}">
         ${rankBadgeHTML(rank,rank===1)}
-        <span style="width:${rank===1?62:50}px;flex-shrink:0">${frameHTML(u,d,rank===1?62:50)}</span>
-        <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${rank===1?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
+        <span style="width:${rank===1?62:50}px;flex-shrink:0">${frameHTML(u,d,rank===1?62:50,i)}</span>
+        <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;font-size:${rank===1?18:16}px;text-shadow:0 2px 8px rgba(0,0,0,.7)" data-name="${i}">${esc(u.name)}</span>
         ${valueLine(u,rank===1,i)}</div>`; }).join(''));
   }
   /* podium 2-1-3 */
@@ -264,14 +264,14 @@ function boardsHTML() {
     podium = `<div dir="ltr" style="display:flex;align-items:flex-start;justify-content:center;gap:12px">` +
       order.map((i,pos)=>{ const rank=i+1, big=rank===1, w=big?196:158;
         return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i,pos,top.length,0,total))}flex:${big?'1.28':'1'} 1 0%;max-width:${big?240:200}px;${big?'':'margin-top:34px'};display:flex;flex-direction:column;align-items:center;min-width:0">
-          ${frameHTML(top[i],d,w)}
+          ${frameHTML(top[i],d,w,i)}
           <span style="margin-top:-20px">${rankBadgeHTML(rank,big)}</span>
           <div style="margin-top:6px;width:100%;display:flex;justify-content:center">${namePlate(top[i],rank,d)}</div>
         </div>`; }).join('') + `</div>` +
       (rest.length ? `<div style="margin:16px auto 0;max-width:448px">` + rest.map((u,i)=>{ const rank=i+4;
         return `<div class="fade-entry" style="${fadeStyle(fadeOrder(i+3,0,1,3+i,total))}display:flex;align-items:center;gap:10px;border-radius:16px;padding:6px 12px;margin-bottom:6px;flex-direction:${avatarRight?'row':'row-reverse'};background:linear-gradient(90deg,${d.c2}30,rgba(8,6,18,${boardBgOpacity===null?.72:boardBgOpacity}) 65%);border:1px solid ${d.accent}3d">
-          ${rankBadgeHTML(rank)}<span style="width:44px;flex-shrink:0">${frameHTML(u,d,44)}</span>
-          <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)">${esc(u.name)}</span>
+          ${rankBadgeHTML(rank)}<span style="width:44px;flex-shrink:0">${frameHTML(u,d,44,i+3)}</span>
+          <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)" data-name="${i+3}">${esc(u.name)}</span>
           ${valueLine(u,false,i+3)}</div>`; }).join('') + `</div>` : '');
   }
   return wrap(podium);
@@ -869,44 +869,62 @@ let boardsSig = null;
 function fitBoards(host) {
   const w = host.querySelector && host.querySelector('#boardwrap');
   if (!w || !w.scrollHeight) return;
+  const prev = w.style.transform;
   w.style.transform = '';
   const h = w.scrollHeight, wd = w.scrollWidth || boardSize();
   const scale = Math.min(1, viewH() / h, viewW() / wd);
-  if (scale < 1) {
-    w.style.transform = `scale(${scale})`;
-    w.style.transformOrigin = 'top center';
-  }
+  const next = scale < 1 ? `scale(${scale})` : '';
+  w.style.transform = next;
+  if (next) w.style.transformOrigin = 'top center';
+}
+function updateBoardInPlace(host, rows) {
+  const max = Math.max(1, ...rows.map(r=>r.value||0));
+  host.querySelectorAll('[data-val]').forEach(el => {
+    const u = rows[+el.dataset.idx];
+    if (u && el.dataset.val !== String(u.value ?? 0)) {
+      el.textContent = fmt(u.value ?? 0); el.dataset.val = u.value ?? 0;
+    }
+  });
+  host.querySelectorAll('[data-fill]').forEach(el => {
+    const u = rows[+el.dataset.idx];
+    if (u) { const w = (u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0) + '%';
+      if (el.style.width !== w) el.style.width = w; }
+  });
+  host.querySelectorAll('[data-name]').forEach(el => {
+    const u = rows[+el.dataset.name];
+    if (u && el.textContent !== (u.name || '—')) el.textContent = u.name || '—';
+  });
+  host.querySelectorAll('[data-avatar]').forEach(el => {
+    const u = rows[+el.dataset.avatar];
+    if (!u) return;
+    const letter = (u.name || '؟')[0] || 'ن';
+    if (el.firstChild && el.firstChild.nodeType === 3 && el.firstChild.textContent !== letter)
+      el.firstChild.textContent = letter;
+    let img = el.querySelector('img');
+    if (u.avatar) {
+      if (!img) { img = document.createElement('img'); img.alt=''; img.referrerPolicy='no-referrer';
+        img.onerror = () => img.remove(); el.appendChild(img); }
+      if (img.getAttribute('src') !== u.avatar) img.src = u.avatar;
+    } else if (img) img.remove();
+    if (el.dataset.avatarBg === 'plate') {
+      const bg = avatarBg(u, null);
+      if (el.dataset.bg !== bg) { el.style.background = bg; el.dataset.bg = bg; }
+    }
+  });
 }
 function renderBoards(host) {
   host = host || root;
   const rows = boardRows();
-  const sig = rows.length
-    ? rows.map(u=>`${u.id||''}|${u.name||''}|${u.avatar||''}`).join(';') + '|' + boardShape + avatarRight
-    : 'empty';
+  /* structure-only signature: people/order/value changes update in
+     place, so fade animations NEVER restart and images never reload */
+  const sig = rows.length + '|' + boardShape + '|' + avatarRight;
   if (sig === boardsSig && host.querySelector('#boardwrap')) {
-    /* same people: update counters/fill by rank index only — no DOM
-       rebuild, no fade restart, no forced reflow */
-    const max = Math.max(1, ...rows.map(r=>r.value||0));
-    host.querySelectorAll('[data-val]').forEach(el => {
-      const u = rows[+el.dataset.idx];
-      if (u && el.dataset.val !== String(u.value ?? 0)) {
-        el.textContent = fmt(u.value ?? 0); el.dataset.val = u.value ?? 0;
-      }
-    });
-    host.querySelectorAll('[data-fill]').forEach(el => {
-      const u = rows[+el.dataset.idx];
-      if (u) el.style.width = (u.value > 0 ? Math.min(100, Math.max(8, u.value/max*100)) : 0) + '%';
-    });
+    updateBoardInPlace(host, rows);
     return;
   }
   boardsSig = sig;
   host.innerHTML = boardsHTML();
   fitBoards(host);
-  /* artwork load can change height (hero/frame aspect is reserved, but
-     re-fit once images settle so nothing clips) */
-  host.querySelectorAll('img').forEach(img => {
-    if (!img.complete) img.addEventListener('load', () => fitBoards(host), { once:true });
-  });
 }
 /* scene: static 2x2 skeleton built once; each quadrant updates
    incrementally (boards value-only, latest own cycle, goal in place,
@@ -956,8 +974,8 @@ let resizeTimer = null;
 window.addEventListener('resize', ()=>{
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(()=>{
-    boardsSig = null;
-    if (mode==='boards') renderBoards(root);
+    if (mode==='boards') { const w=root.querySelector('#boardwrap');
+      if (w) { w.style.width = boardSize() + 'px'; fitBoards(root); } else renderBoards(root); }
     else if (mode==='latest') { if (latestPhase!=='hidden' && latestPerson) renderLatest(false); }
     else if (mode==='goal') { root.innerHTML=''; renderGoal(root); }
     else if (mode==='comments') { root.innerHTML=''; commentsSeen=new Set(); renderComments(root); }
