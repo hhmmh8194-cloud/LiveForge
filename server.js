@@ -103,8 +103,8 @@ function freshState() {
     connected: false, connecting: false, username: null, roomId: null, error: null,
     mock: false, viewerCount: 0, totalLikes: 0,
     likers: {}, gifters: {}, sharers: {}, // key -> {name, avatar, value}
-    latest: { like: null, follow: null, gift: null, share: null, comment: null, subscribe: null },
-    recent: { like: [], follow: [], gift: [], share: [], comment: [], subscribe: [] },
+    latest: { like: null, follow: null, gift: null, share: null, comment: null, subscribe: null, viewer: null },
+    recent: { like: [], follow: [], gift: [], share: [], comment: [], subscribe: [], viewer: [] },
     // goals counters fed by real events; donations mirrors coins (goal kind
     // in the UI is 'coins' labelled donations; alias kept in sync).
     goals: { likes: 0, follows: 0, gifts: 0, coins: 0, donations: 0, heartme: 0, shares: 0, comments: 0, subscribers: 0 },
@@ -136,7 +136,7 @@ function publicState() {
     viewerCount: state.viewerCount, totalLikes: state.totalLikes,
     topLikers: top(state.likers), topGifters: top(state.gifters), topSharers: top(state.sharers),
     latest: state.latest, recent: state.recent, goals: { ...state.goals }, comments: state.comments.slice(-30),
-    startedAt: state.startedAt,
+    startedAt: state.startedAt, seq: state.seq,
   };
 }
 
@@ -328,6 +328,7 @@ function handleEvent(rawEv) {
         out = { type: 'viewers', user, count: state.viewerCount, at: now, eid };
         break;
       case 'join':
+        state.latest.viewer = { ...user, at: now, eid }; pushRecent('viewer', state.latest.viewer);
         out = { type: 'join', user, at: now, eid };
         break;
       default:
@@ -355,6 +356,7 @@ function pickUser(d) {
   });
 }
 async function connectTikTok(username, fresh = true) {
+  if (fresh && mockTimer) setMock(false); // التجريبي لا يختلط بالبث الحقيقي
   disconnectTikTok(false);
   const gen = ++connGen;
   wantConnected = true;
@@ -426,7 +428,7 @@ function scheduleReconnect(username, gen) {
   if (reconnectTimer) return; // DISCONNECTED + STREAM_END + connect-fail collapse into one
   // Exponential backoff with jitter: 20s -> 40s -> 80s ... capped 5min.
   // إعادة اتصال تلقائية بنفس الجلسة: لا تصفير
-  const delay = Math.min(300000, 20000 * 2 ** reconnectAttempt) + Math.floor(Math.random() * 5000);
+  const delay = Math.min(300000, 5000 * 2 ** reconnectAttempt) + Math.floor(Math.random() * 5000);
   reconnectAttempt += 1;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -547,7 +549,9 @@ function makeSaver(file, getData) {
     writing = false;
     if (dirty) { dirty = false; run(); }
   };
-  return () => { clearTimeout(timer); timer = setTimeout(run, 500); timer.unref?.(); };
+  const save = () => { clearTimeout(timer); timer = setTimeout(run, 500); timer.unref?.(); };
+  save.flushSync = () => { try { fs.writeFileSync(file + '.tmp', JSON.stringify(getData())); fs.renameSync(file + '.tmp', file); } catch (_) {} };
+  return save;
 }
 const saveUsers = makeSaver(usersFile, () => users);
 const codes = {}; // email -> {code, exp, name, attempts}
@@ -674,7 +678,7 @@ const BUILTIN_ALERTS = [{
   published: true, keyColor: '', usesCount: 0, createdAt: '2026-12-31T00:00:00.000Z',
 }];
 const BUILTIN_IDS = new Set(BUILTIN_ALERTS.map(a => a.id));
-app.get('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.set('Cache-Control','private, no-cache'); res.json({ok:true,alerts:[...BUILTIN_ALERTS, ...gallery.filter(x=>!BUILTIN_IDS.has(String(x.id)))]}); });
+app.get('/api/gallery',(req,res)=>{ const u=sessionUser(req); if(!u) return res.status(401).json({ok:false}); res.set('Cache-Control','private, no-cache'); res.json({ok:true,alerts:[...BUILTIN_ALERTS, ...gallery.filter(x=>!BUILTIN_IDS.has(String(x.id))&&(u.owner||x.published!==false))]}); });
 app.post('/api/gallery',(req,res)=>{
   const u=sessionUser(req); if(!u||!u.owner) return res.status(403).json({ok:false,error:'لصاحب الموقع فقط'});
   const a=req.body&&req.body.alert;
@@ -828,7 +832,7 @@ app.get('/api/tts', async (req, res) => {
     const { buf, provider } = await ttsInflight.get(key);
     if (provider === 'edge') ttsCachePut(key, buf); // never cache the fallback voice
     if (res.destroyed) return;
-    return res.type('audio/mpeg').set({ 'Cache-Control': 'public, max-age=3600', 'X-TTS-Provider': provider, 'X-TTS-Cache': 'miss', 'X-TTS-Voice': voice }).send(buf);
+    return res.type('audio/mpeg').set({ 'Cache-Control': provider==='edge'?'public, max-age=3600':'no-store', 'X-TTS-Provider': provider, 'X-TTS-Cache': 'miss', 'X-TTS-Voice': voice }).send(buf);
   } catch (e) {
     const busy = /busy|queue timeout/.test(e?.message || '');
     if (!res.destroyed) return res.status(busy ? 503 : 502).json({ ok: false, error: busy ? 'tts busy, retry' : 'tts failed' });
@@ -865,6 +869,7 @@ function shutdown(signal) {
   console.log('[shutdown]', signal);
   try { disconnectTikTok(); } catch (_) {}
   clearInterval(mockTimer);
+  try { saveUsers.flushSync(); saveGallery.flushSync(); } catch (_) {}
   for (const c of wss.clients) { try { c.close(1001); } catch (_) {} }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref?.();

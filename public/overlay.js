@@ -688,7 +688,7 @@ function goalCurrent() {
     const v = S.goals[GOAL_KINDS[goalKind].live];
     if (Number.isFinite(+v)) return Math.max(0, +v);
   }
-  return goalCfg.current;
+  return S ? 0 : goalCfg.current;
 }
 function heartMeHTML(pct, sizePx) {
   const img = '/assets/gift-heart-me-z7n8cgfn.webp';
@@ -856,11 +856,11 @@ function nextAlert(){
     : ev.type==='subscribe' ? `${ev.user?.name||''} اشترك بالمجتمع`
     : `${ev.user?.name||''} شارك البث`);
   const media = ev.mediaUrl
-    ? (/\.(mp4|webm|mov)(\?|$)/i.test(ev.mediaUrl)
+    ? (/\.(mp4|webm|mov)(\?|$)/i.test(ev.mediaUrl) || /^data:video\//i.test(ev.mediaUrl)
       ? `<video src="${esc(ev.mediaUrl)}" autoplay ${ev.sound===false?'muted':''} playsinline style="max-width:92vw;max-height:72vh"></video>`
       : `<img src="${esc(ev.mediaUrl)}" alt="" style="max-width:92vw;max-height:72vh">`)
     : frameHTML(ev.user||{name:'؟'}, DESIGNS['user-crown-wings'], Math.min(300, innerHeight*0.55, innerWidth*0.8));
-  root.innerHTML = `<div class="alert cycle-fade-in">${media}<div class="msg">${esc(msg)}</div></div>`;
+  root.innerHTML = `<div class="alert cycle-fade-in">${media}${ev.soundUrl?`<audio src="${esc(ev.soundUrl)}" autoplay></audio>`:''}<div class="msg">${esc(msg)}</div></div>`;
   clearTimeout(alertTimer);
   alertTimer = setTimeout(nextAlert, Math.max(1200, Math.min(12000, (ev.duration||4.5)*1000)));
 }
@@ -998,10 +998,10 @@ function connectWS(){
     wsLastMsg = Date.now();
     /* event flood: non-alert overlays don't need event payloads — skip
        the JSON parse entirely so gift floods can't jank the source */
-    if (mode !== 'alerts' && typeof m.data === 'string' && m.data.includes('"type":"event"')) return;
+    if (mode !== 'alerts' && typeof m.data === 'string' && m.data.startsWith('{"type":"event"')) return;
     try {
       const d = JSON.parse(m.data);
-      if (d.type==='state'){ S=d.state; scheduleRender(); }
+      if (d.type==='state'){ S=d.state; if(mode==='alerts'&&!S.connected&&!S.mock){alertQueue.length=0;} scheduleRender(); }
       if (d.type==='event' && mode==='alerts' && ['gift','follow','subscribe','share','alert'].includes(d.event.type)) showAlert(d.event);
       if (d.type==='test' && mode==='alerts') showAlert(d.event||{type:'gift',user:{name:'تجربة'},giftName:'Rose',count:1});
     } catch(_){}
@@ -1016,7 +1016,7 @@ function scheduleWsReconnect() {
   wsReconnectTimer = setTimeout(()=>{ wsReconnectTimer = null; connectWS(); }, wait);
 }
 connectWS();
-async function fetchState(){ try{ const r=await fetch('/api/state',{cache:'no-store'}); const d=await r.json(); if(d.state){ S=d.state; scheduleRender(); } }catch(_){} }
+let fetchBusy=false; async function fetchState(){ if(fetchBusy) return; fetchBusy=true; try{ const r=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(8000)}); const d=await r.json(); if(d.state&&(!S||(d.state.seq??0)>=(S.seq??0))){ S=d.state; scheduleRender(); } }catch(_){} finally{fetchBusy=false;} }
 fetchState();
 /* polling fallback ONLY while WS is down/silent (blocked in some
    browser sources); healthy WS => no duplicate fetches/renders */
